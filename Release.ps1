@@ -32,8 +32,11 @@ if ($LASTEXITCODE) { throw 'There is no signed EXE, so no draft was made.' }
 $sums = "Kerosene-Installer-$version-SHA256SUMS.txt"
 $hash = (Get-FileHash -LiteralPath "$signed\$name" -Algorithm SHA256).Hash.ToLowerInvariant()
 
-$notes += "`n`n## Download`n`nDownload ``$name`` and open it. It needs Windows 10 or 11 (x64) and works from any folder.`n`n" +
-          "SHA-256, also in ``$sums``:`n`n``````text`n$hash  $name`n```````n"
+# The picture comes from this commit, so the draft can show it and it never changes.
+$picture = "https://raw.githubusercontent.com/$repo/$commit/docs/header.webp"
+$notes = "<img src=`"$picture`" width=`"100%`" alt=`"Kerosene Installer. Installed in a few clicks.`">`n`n" + $notes +
+         "`n`n## Download`n`nGet **$name** below and open it. For Windows 10 and 11.`n`n" +
+         "<sub>SHA-256: <code>$hash</code></sub>`n"
 [IO.File]::WriteAllText("$signed\notes.md", $notes)
 
 # A draft from an earlier run is replaced. Published releases are never touched: their tag stopped this above.
