@@ -1,0 +1,224 @@
+/* The tokens and rules in docs/DESIGN.md, matching the Windows app. */
+:root{color-scheme:dark;--base:#0d0918;--surface:#150f22;--raised:#1e1630;--hover:#2a2040;--tint:#241228;--line:#ffffff1f;
+--text:#f3eff8;--muted:#ada4be;--faint:#8c839e;--accent:#ff1f5a;--good:#6fe3bf;--warn:#ffb547;--onbrand:#160f20;
+--brand:linear-gradient(100deg,#ff5a1f,#ff1f5a 50%,#e0007f);
+--display:"Kerosene Display","Bahnschrift SemiCondensed","Arial Narrow",sans-serif;--sans:"Kerosene Sans","Segoe UI",Arial,sans-serif;
+--wide:"Kerosene Sans Wide","Segoe UI",Arial,sans-serif;--mono:"Kerosene Mono",Consolas,monospace;
+font:14px/1.45 var(--sans);color:var(--text)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#07050d}
+.desk{width:min(970px,96vw);margin:24px auto}
+#win{display:grid;grid-template-columns:268px 1fr;grid-template-rows:minmax(0,1fr);height:690px;background:var(--surface);border:1px solid #40202a;box-shadow:0 30px 80px #000a;overflow:hidden;border-radius:8px}
+button,input,select{font:inherit;color:inherit}
+button{display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;background:transparent;border:0;padding:0 14px;height:40px;border-radius:2px;font:700 14px var(--wide);color:var(--muted)}
+button:hover{background:var(--hover);color:var(--text)}
+button:disabled{cursor:default;opacity:.4}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,[tabindex="0"]:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+a{color:var(--text);font-weight:600;text-decoration:none}a:hover{color:var(--accent)}
+svg{height:16px;width:16px;flex-shrink:0;vertical-align:middle}[data-icon]{display:inline-flex}.spacer{flex:1}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* The rail: the sunset, the logo, the steps drawn like rows of the menu. */
+#rail{position:relative;overflow:hidden;background:var(--base)}
+/* The moving wall: real panels of the menu drifting in two tilted columns, as kerosene.gg's Workshop header does.
+   Each column holds its panels twice and moves by half its height, so the loop never shows (docs/DESIGN.md). */
+.wall{position:absolute;left:50%;top:-60px;width:324px;margin-left:-162px;display:flex;gap:12px;transform:rotate(-6deg);transform-origin:50% 260px;opacity:.55;pointer-events:none}
+.wall-col{flex:1;display:flex;flex-direction:column;gap:12px;animation:drift 70s linear infinite}
+.wall-col.c1{animation-duration:95s;animation-direction:reverse}
+.wall img{display:block;width:100%;height:auto}
+@keyframes drift{from{transform:translateY(0)}to{transform:translateY(calc(-50% - 6px))}}
+.lid{position:absolute;inset:0;background:linear-gradient(#0d0918eb,#0d0918c8 12%,#0d091800 30%)}
+.shade{position:absolute;inset:0;background:linear-gradient(#0d091800 62%,#0d0918 84%)}
+#rail.steps .shade{background:linear-gradient(#0d091800 46%,#0d0918 61%)}
+.logo{position:absolute;left:30px;top:52px;width:204px}
+#steps ol{position:absolute;left:0;right:0;bottom:78px;margin:0;padding:0;list-style:none}
+#steps li{display:flex;align-items:center;height:38px;padding:0 22px 0 30px;color:var(--faint);position:relative}
+#steps li.done{color:var(--muted)}#steps li.done svg{color:var(--good);margin-left:auto;width:13px}
+#steps li.now{color:var(--text);font-weight:600;background:var(--tint)}
+#steps li.now:before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent)}
+.brandline{position:absolute;left:30px;right:22px;bottom:22px;display:flex;justify-content:flex-start;align-items:center;font:11px var(--mono);color:var(--faint)}
+.brandline a{font:600 13px var(--sans)}
+
+/* The page */
+#wizard{display:flex;flex-direction:column;min-width:0}
+.caption{display:flex;align-items:center;height:40px;padding-left:40px;flex-shrink:0}
+#update{color:var(--accent)}#update[hidden]{display:none}
+.square{width:46px;padding:0;color:var(--muted);border-radius:0}.square.close:hover{background:#c42b1c;color:#fff}
+.picker{height:28px;padding:0 10px;font:600 12px var(--sans);border:1px solid var(--line);color:var(--muted);gap:6px}
+.picker svg{width:13px}
+#content{flex:1;min-height:0;overflow:auto;padding:18px 40px 20px;scrollbar-width:thin;scrollbar-color:#8c839e80 transparent}
+#content>article{animation:show .16s ease-out}@keyframes show{from{opacity:0}}
+h1,h2,h3,p{margin:0}
+h1,h2{font:800 36px/1 var(--display);text-transform:uppercase}
+h1:focus{outline:none}h2{font-size:28px;margin-bottom:12px}
+h3{font:600 15px/1.3 var(--sans)}
+.lead{margin-top:10px;color:var(--muted);font-size:14.5px;line-height:1.45;max-width:580px}
+.section{font:600 15px var(--sans);margin:22px 0 10px}
+.muted{font-size:12.5px;color:var(--muted);line-height:1.45}
+.path,#details{font:12px var(--mono);color:var(--faint);overflow-wrap:anywhere;margin-top:3px}
+footer{flex-shrink:0;display:flex;align-items:center;gap:8px;height:76px;border-top:1px solid var(--line);padding:0 40px 0 26px}
+footer .hint{margin-left:auto;color:var(--faint);font-size:12.5px;text-align:right}
+.primary,.secondary{min-width:96px;padding:0 20px}
+.primary{background:var(--brand);color:var(--onbrand);min-width:120px}
+.primary:hover:not(:disabled){background:var(--text);color:var(--base)}
+.primary:disabled{opacity:1;background:var(--raised);color:var(--faint)}
+.secondary{border:2px solid var(--muted);color:var(--text)}
+.secondary:hover:not(:disabled){background:var(--text);color:var(--base);border-color:var(--text)}
+.link{height:28px;padding:0;color:var(--text);font:600 13.5px var(--sans)}.link:hover{background:transparent;color:var(--accent)}
+.link svg{width:13px}
+.small{border:2px solid var(--muted);color:var(--text);padding:0 16px}
+.small:hover{background:var(--text);color:var(--base);border-color:var(--text)}
+.tabs{display:flex;gap:22px;margin:18px 0 10px;flex-wrap:wrap}
+.tabs button{height:34px;padding:0;border-bottom:2px solid transparent;font:600 13.5px var(--sans);color:var(--muted);border-radius:0}
+.tabs button:hover{background:transparent;color:var(--text)}.tabs .active{color:var(--text);border-color:var(--accent)}
+pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 var(--sans);color:var(--muted);border:2px solid var(--line);background:var(--base);border-radius:2px;padding:10px 14px;height:236px;overflow:auto;scrollbar-width:thin}
+
+/* Checkboxes and toggles, square as on kerosene.gg */
+input[type=checkbox]{appearance:none;flex-shrink:0;width:18px;height:18px;margin:1px 0 0;border:2px solid var(--faint);border-radius:2px;cursor:pointer;display:grid;place-items:center;background:transparent}
+input[type=checkbox]:hover{border-color:var(--text)}
+input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
+input[type=checkbox]:checked:after{content:'';width:9px;height:5px;border:solid var(--onbrand);border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
+input[type=checkbox]:indeterminate{border-color:var(--accent)}
+input[type=checkbox]:indeterminate:after{content:'';width:8px;height:2px;background:var(--accent)}
+input.toggle{width:38px;height:20px;place-items:center start;padding-left:2px}
+input.toggle:after{content:'';width:10px;height:10px;background:var(--muted)}
+input.toggle:checked:after{border:0;width:10px;height:10px;background:var(--onbrand);transform:translateX(18px)}
+input.toggle:indeterminate:after{width:10px;height:2px;background:var(--accent);transform:translateX(9px)}
+label{cursor:pointer}
+label.agree{display:flex;align-items:flex-start;gap:12px;font-size:14px;margin:14px 0 4px}
+label.agree.option{gap:14px;font-weight:600;margin-bottom:0}
+.optionHelp{margin:3px 0 0 52px}
+
+/* Rows: actions, choices, emulators, items */
+.stack{display:grid;gap:2px;margin:0 0 6px}
+.actionrow,.choice,.row{position:relative;display:flex;align-items:center;gap:14px;width:100%;background:var(--raised);text-align:left;color:var(--text);border-radius:0}
+.actionrow{height:auto;padding:13px 14px 13px 18px;font:inherit}
+.actionrow:hover,.choice:hover{background:var(--hover)}
+.actionrow:hover:before,.actionrow:focus-visible:before,.choice:has(:checked):before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent)}
+.actionrow .details,.choice .details{flex:1;min-width:0}
+.actionrow p{font-size:12.5px;color:var(--muted);margin-top:2px}
+.actionrow>svg{color:var(--muted);width:13px}
+.actionrow .count{font-size:12.5px;color:var(--faint);white-space:nowrap}
+.choice{padding:12px 16px 12px 18px;align-items:flex-start}
+.choice:has(:checked){background:var(--tint)}.choice:has(:checked):hover{background:var(--hover)}
+.choice .h{display:flex;justify-content:space-between;gap:10px}
+.tag{font-size:12.5px;color:var(--muted);white-space:nowrap}.tag.ok{color:var(--good)}.tag.amber{color:var(--warn)}
+.row{padding:10px 16px;align-items:flex-start}
+.row .name{width:172px;flex:none;font-weight:600}
+.row .state{flex:1;min-width:0;font-size:13.5px;color:var(--muted)}
+.row .state.older{color:var(--text)}
+
+/* The first page: a command bar, then one row per emulator. The whole row opens it; its action sits on top. */
+.tools{display:flex;flex-wrap:wrap;gap:4px;margin:12px 0 8px -10px}
+.tool{height:34px;padding:0 12px 0 10px;font:600 13.5px var(--sans);gap:8px}.tool svg{width:15px;height:15px}
+.emu{position:relative}
+.emurow{position:relative;display:flex;align-items:center;gap:14px;width:100%;height:auto;padding:12px 44px 12px 18px;background:var(--raised);text-align:left;color:var(--text);border-radius:0;font:inherit}
+.emurow:hover{background:var(--hover)}
+.emurow:hover:before,.emurow:focus-visible:before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent)}
+.emurow>svg{width:15px;height:15px;flex:none}.emurow>svg:last-child{position:absolute;right:16px;width:13px;color:var(--muted)}
+.emurow .details{flex:1;min-width:0;display:grid;gap:2px}
+.emurow strong{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.emurow .muted,.emurow .now{font:13px var(--sans);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.emurow .now{color:var(--text)}
+.emu.needs .emurow{padding-right:150px}
+.emu .small{position:absolute;right:40px;top:50%;transform:translateY(-50%);height:32px;min-width:92px;padding:0 14px;font-size:13px}
+svg.ok{color:var(--good)}svg.amber{color:var(--warn)}svg.muted{color:var(--faint)}
+.empty{background:var(--raised);padding:14px 18px 18px}.empty h3{font-size:16px}.empty p{color:var(--muted);font-size:13.5px;margin:4px 0 12px}
+/* An emulator's page: what it has, then what you can do. */
+.facts{display:grid;grid-template-columns:140px 1fr;gap:10px 0;background:var(--raised);padding:14px 18px;margin:16px 0 4px;font-size:13px}
+.facts dt{color:var(--faint)}.facts dd{margin:0;display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;min-width:0}
+.facts .path{margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.facts .link{height:auto;margin-left:6px}
+.actionrow.main:before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--brand,var(--accent))}
+
+/* Notes: each kind has its glyph, never colour alone */
+.info{display:flex;gap:12px;align-items:flex-start;background:var(--raised);border-left:3px solid var(--faint);padding:11px 16px 11px 14px;margin-top:10px;font-size:13.5px;color:var(--muted);overflow-wrap:anywhere}
+.info svg{margin-top:2px;width:15px}.info.warn{border-color:var(--warn);color:var(--text)}.info.warn svg{color:var(--warn)}
+.info.success{border-color:var(--good)}.info.success svg{color:var(--good)}
+.ok{color:var(--good)}.amber{color:var(--warn)}.bad{color:#ff6785}
+.lines{margin-top:10px}.line{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.line:last-child{border-bottom:0}.line>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}.line>b{font-weight:400;text-align:right;max-width:58%;overflow-wrap:anywhere}
+.line>svg{flex:none;width:14px}
+.boxed .line{background:var(--raised);padding:12px 16px;border:0;margin-bottom:2px}
+.key{display:inline-flex;align-items:center;border:1.5px solid var(--text);border-bottom-width:3px;border-radius:3px;padding:0 7px;font:12.5px var(--mono);line-height:20px;white-space:nowrap}
+.controller{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:14px;color:var(--muted);font-size:13.5px}
+.checks{margin-top:12px;display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--muted);font-size:13px}
+.checks span{display:flex;align-items:center;gap:6px}.checks svg{width:14px}
+/* The Workshop panel leads the Addons and themes page; your own files sit in a slim strip below it. */
+.wspanel{position:relative;background:var(--raised);padding:16px 20px 18px 22px;margin:20px 0 4px}
+.wspanel:before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--brand)}
+.wspanel .h{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.wspanel h2{font:700 17px var(--sans);margin:0;text-transform:none;letter-spacing:0}.wspanel .h span{font-size:12.5px}
+.wspanel>p{font-size:13px;margin:4px 0 14px}
+.wspanel .h2{display:flex;gap:10px;flex-wrap:wrap}.wspanel .h2 b{margin-left:6px;font-weight:600;color:var(--muted)}
+.drop{display:flex;align-items:center;gap:12px;padding:8px 10px 8px 16px;outline:1.5px dashed var(--line);outline-offset:-1.5px;margin-bottom:6px;font-size:13px}
+.drop>svg{color:var(--muted);width:16px;height:16px;flex:none}.drop>span{flex:1;min-width:0}
+.drop .h{display:flex;gap:4px;flex-wrap:wrap}.drop .h button{height:32px;padding:0 10px;font-size:13px}
+.item{display:flex;align-items:center;gap:12px;background:var(--raised);padding:10px 8px 10px 16px;margin-bottom:2px}
+.item .details{flex:1;min-width:0}.item .kind{font-size:12.5px;color:var(--faint);margin-left:10px;font-weight:400}
+.item label{display:flex;align-items:center;gap:10px;font-size:12.5px;white-space:nowrap}
+.item .x{width:36px;height:32px;padding:0}
+.progress{height:6px;background:var(--raised);overflow:hidden;margin:8px 0 14px}
+.progress>div{background:var(--brand);height:100%;transition:width .12s}
+.status{display:flex;justify-content:space-between;margin-top:4px;font-weight:600}.status span{font-weight:400;color:var(--muted);font-size:12.5px}
+#stages .line{border:0;padding:3px 0;color:var(--muted);font-size:13.5px}#stages svg.muted{color:var(--faint)}#stages .spin svg{color:var(--accent)}
+.spin{display:inline-flex;animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(1turn)}}
+.bar-run{height:6px;background:var(--raised);overflow:hidden;margin-top:8px;position:relative}
+.bar-run:after{content:'';position:absolute;top:0;bottom:0;width:120px;background:var(--brand);animation:run 1.4s ease-in-out infinite}
+@keyframes run{from{left:-120px}to{left:100%}}
+#details{white-space:pre-wrap;margin-top:12px}
+
+/* The Workshop */
+.wsbar{display:flex;align-items:center;margin:18px 0 8px}
+#wsq{margin:0 0 12px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.card{position:relative;display:flex;flex-direction:column;align-items:stretch;height:auto;padding:0;background:var(--raised);text-align:left;font:inherit;color:var(--text);border-radius:0}
+.card:hover{background:var(--hover)}.card:hover:before,.card:focus-visible:before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent)}
+.card .pic{display:block;aspect-ratio:16/9}
+.cbody{display:flex;flex-direction:column;padding:12px 14px 14px 16px;gap:2px}
+.cbody strong{font:600 15px var(--sans)}.cbody .sum{font-size:12.5px;color:var(--muted);margin-top:4px;min-height:36px}
+.staff{color:var(--accent);font-weight:600;margin-left:8px}
+.cfoot{display:flex;justify-content:space-between;margin-top:8px;font-size:12.5px;color:var(--faint)}.cfoot b{font-weight:600}
+.pic{background:linear-gradient(160deg,#2a1546,#0d0918)}
+.pic-ocean-glow{background:linear-gradient(180deg,#ff7aa8 0%,#ffb27a 34%,#20c6c0 36%,#0b3a4f 100%)}
+.pic-midnight-chrome{background:linear-gradient(135deg,#0d0918 0%,#2a2a35 50%,#c9c9d6 51%,#1b1b22 100%)}
+.pic-stunt-cam{background:radial-gradient(circle at 70% 40%,#ffb547 0 12%,transparent 13%),linear-gradient(170deg,#ff5a1f,#3a0f2c 70%)}
+.pic-camera-kit{background:radial-gradient(circle at 50% 50%,#0d0918 0 18%,#f3eff8 19% 22%,transparent 23%),linear-gradient(135deg,#ff1f5a,#e0007f)}
+.pic-traffic-plus{background:radial-gradient(circle at 50% 25%,#ff3b3b 0 9%,transparent 10%),radial-gradient(circle at 50% 50%,#ffb547 0 9%,transparent 10%),radial-gradient(circle at 50% 75%,#3bff9e 0 9%,transparent 10%),linear-gradient(#1e1630,#0d0918)}
+
+/* Dialogs drawn in the window's style */
+dialog{background:var(--raised);color:var(--text);border:1px solid var(--line);border-radius:0;width:min(470px,92vw);padding:26px 30px 24px;max-height:90dvh;scrollbar-width:thin}
+dialog.wide{width:min(600px,94vw)}
+dialog::backdrop{background:#0a0713c7}
+dialog .dclose{position:absolute;right:8px;top:8px}
+dialog h2{padding-right:30px}dialog .lead{font-size:14px;margin-top:0}dialog p+p,dialog p+.lead,dialog .info+.lead{margin-top:12px}
+.endrow{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:22px}
+.dialoggrid{display:grid;gap:2px;margin-top:16px}
+.dialoggrid button{height:auto;padding:10px 16px;background:var(--surface);justify-content:flex-start;text-align:left;font:inherit;color:var(--text)}
+.dialoggrid button:hover{background:var(--hover)}.dialoggrid button.chosen{background:var(--tint);box-shadow:inset 3px 0 var(--accent)}
+.dialoggrid strong{font-weight:600}
+.field{display:block;margin-top:14px;font-weight:600;font-size:13px}
+select,input[type=text]{border:2px solid var(--line);display:block;border-radius:2px;background:var(--base);padding:0 10px;height:40px;width:100%;font-size:14px;margin:6px 0 0;color:var(--text)}
+input[aria-invalid=true]{border-color:var(--accent)}
+.note{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:14px;color:var(--faint);font-size:12.5px;flex-wrap:wrap}
+.note strong{color:var(--muted);font-weight:600}.note button{height:28px;font:600 12px var(--sans);padding:0 8px;gap:6px}.note svg{width:13px}
+
+@media(max-width:900px){#win{grid-template-columns:220px 1fr}.logo{width:170px;left:24px}#steps li{padding-left:24px}.brandline{left:24px}}
+@media(max-width:760px){
+  body{display:block}.desk{width:min(96%,600px);margin:8px auto}
+  #win{display:block;height:auto}
+  #rail{height:104px}.wall{top:-140px;opacity:.4}.lid{display:none}
+  .shade,#rail.steps .shade{background:linear-gradient(90deg,#0d0918f2 10%,#0d091899 55%,#0d091800)}
+  .logo{top:50%;transform:translateY(-50%);left:5%;width:min(46%,200px)}
+  #steps,.brandline{display:none}
+  #wizard{min-height:calc(100svh - 150px)}
+  .caption{padding-left:5%}#content{padding:14px 5% 18px}
+  h1{font-size:30px}footer{padding:12px 5%;flex-wrap:wrap;height:auto;min-height:68px;gap:6px}
+  footer .hint{flex-basis:100%;order:-1;text-align:left;margin:0}
+  .primary,.secondary{min-width:0;padding:0 14px}
+  .row{flex-wrap:wrap}.row .name{width:100%}
+  .facts{grid-template-columns:1fr}.facts dt{margin-top:4px}.emu.needs .emurow{padding-right:120px}.emu .small{right:34px;min-width:0}
+  .item,.choice .h{flex-wrap:wrap}.drop{padding:12px}
+}
+@media(max-width:400px){.picker{padding:0 8px}.actionrow .count{display:none}h1{font-size:27px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media(prefers-reduced-motion:reduce){.wall-col{animation:none}}
+@media(forced-colors:active){.wall,.lid,.shade{display:none}input[type=checkbox]{appearance:auto}.primary{border:2px solid ButtonText}}

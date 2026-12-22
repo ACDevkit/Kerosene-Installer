@@ -1,0 +1,70 @@
+# Developing Kerosene Installer
+
+## What you need
+
+- Windows 10 or 11 (x64) with .NET Framework 4.8. Its own C# 5 compiler builds the app, so there's no SDK to install.
+- Node.js 24 and Microsoft Edge, for the artwork and the HTML preview.
+
+```powershell
+npm ci
+.\Build.ps1 -Test
+```
+
+`Build.ps1` downloads the Kerosene release that's built in (once, into `dist\packages`), checks it against pinned hashes, cuts the artwork and compiles the EXE. `-Test` then runs the desktop and preview checks side by side. All of it goes in `dist`, which isn't in the repository.
+
+If the build can't write `Kerosene-Installer.exe`, close the installer you have open from `dist`.
+
+## Where things are
+
+| Path | What |
+| --- | --- |
+| `src/` | The Windows app: C# 5 and WPF, without XAML files or packages |
+| `src/Discovery.cs` | Finds emulators and says what each one is |
+| `src/Plan.cs`, `src/Files.cs` | What a task changes, then backups, writing and rollback |
+| `src/Release.cs`, `src/ViceHook.cs`, `src/SelfUpdate.cs` | Releases of Kerosene, ViceHook and the installer itself |
+| `src/Workshop.cs`, `src/Items.cs`, `src/Addons.cs` | The Workshop, and your own addons and themes |
+| `src/Desktop.cs` | The Start menu and Installed apps entries |
+| `src/Window.cs`, `src/Wizard.cs`, `src/WorkshopPages.cs`, `src/Style.cs` | The window, its pages and its look |
+| `preview/` | The HTML preview: the same flow on example folders |
+| `tests/` | The desktop checks, and a stand-in program for the self-update ones |
+| `art/`, `fonts/` | Kerosene's pictures and the brand fonts |
+
+The code's namespace, its lock and its folder (`%LOCALAPPDATA%\Kerosene\Setup`) still use Setup, the app's first name, so backups and receipts from earlier versions keep working.
+
+## The checks
+
+They work on made-up folders and never start an emulator or change your own ones. They cover detection, layouts, consent, conflicts, rollback, uninstall, releases that are newer, damaged or offline, ViceHook, the self-update, the Start menu entries, addons, themes and the Workshop. Every page is rendered to `dist\desktop-*.png`: look at them after changing one.
+
+These use the network or your PC, and are run by hand:
+
+| Command | What it does |
+| --- | --- |
+| `dist\InstallerTests.exe --detect` | Lists the emulators on this PC. Read only. |
+| `dist\InstallerTests.exe --release-check` | Fetches and checks the latest Kerosene |
+| `dist\InstallerTests.exe --vicehook-check` | Fetches the latest ViceHook and compares each emulator's. Read only. |
+| `dist\InstallerTests.exe --installer-check` | Updates a copy in `dist` to the latest published installer |
+
+## The Kerosene release that's built in
+
+Players get new Kerosene releases without a new installer. Update the one built in for offline installs, or when a release has a kind of file the installer doesn't know:
+
+1. Check the new release's ZIPs against its `SHA256SUMS.txt` and GitHub's asset digests.
+2. Update the version and both hashes in `Build.ps1` and `src/Release.cs`, and the version in `preview/app.js`.
+3. Run `.\Build.ps1 -Test`. "Verified embedded release packages" fails if there's a file the installer doesn't know.
+
+## Releasing
+
+The version is `SetupVersion` in `src/Window.cs`, and nowhere else. Installed copies offer a release to their users as soon as it's published, so publishing comes last.
+
+1. Set `SetupVersion`, and add the version to the top of [CHANGELOG.md](../CHANGELOG.md).
+2. Run `.\Build.ps1 -Test`, commit, push, and wait for the checks on GitHub.
+3. Sign `dist\Kerosene-Installer.exe`, with a timestamp so the signature outlasts the certificate. Don't build again after this.
+4. Run `.\Package.ps1`. It checks the version and the signature, then writes the checksums and the release notes to `dist\release`. The checksums have to be made after signing, because signing changes the file.
+5. Make a draft, look at it on GitHub, then publish it. `Package.ps1` prints the command.
+6. Run `dist\InstallerTests.exe --installer-check`.
+
+What the self-update relies on, so don't change it without a plan for the copies already out there:
+
+- the tag is `v` and three numbers, such as `v1.0.1`, and the release isn't marked as a pre-release;
+- the assets are `Kerosene-Installer.exe` and `Kerosene-Installer-<version>-SHA256SUMS.txt`;
+- a signed copy only accepts an update with the same publisher name in its signature. If the certificate's name changes, those copies send people to the download page instead.

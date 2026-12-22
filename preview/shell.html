@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><title>Kerosene Installer: interactive preview</title>
+<link rel="icon" href="data:image/png;base64,%%ICON%%">
+<style>
+@font-face{font-family:"Kerosene Display";font-weight:800;src:url(data:font/woff2;base64,%%FONT_DISPLAY%%) format("woff2")}
+@font-face{font-family:"Kerosene Sans";font-weight:400;src:url(data:font/woff2;base64,%%FONT_SANS%%) format("woff2")}
+@font-face{font-family:"Kerosene Sans";font-weight:600;src:url(data:font/woff2;base64,%%FONT_SANS_SEMI%%) format("woff2")}
+@font-face{font-family:"Kerosene Sans Wide";font-weight:700;src:url(data:font/woff2;base64,%%FONT_WIDE%%) format("woff2")}
+@font-face{font-family:"Kerosene Mono";font-weight:400;src:url(data:font/woff2;base64,%%FONT_MONO%%) format("woff2")}
+%%STYLE%%</style></head>
+<body>
+<div class="desk">
+<main id="win">
+<aside id="rail"><div class="wall" aria-hidden="true">%%WALL%%</div><div class="lid" aria-hidden="true"></div><div class="shade" aria-hidden="true"></div>
+<img class="logo" alt="Kerosene" src="data:image/png;base64,%%LOGO%%">
+<div id="steps" aria-live="polite"></div>
+<div class="brandline"><a href="https://kerosene.gg/" target="_blank" rel="noopener noreferrer">kerosene.gg</a></div></aside>
+<section id="wizard" aria-label="Kerosene Installer">
+<header class="caption"><button data-a="scenarios" class="picker" aria-haspopup="dialog">Scenarios<span data-icon="down"></span></button><div class="spacer"></div>
+<button data-a="selfupdate" id="update" title="Update Kerosene Installer" aria-label="Update Kerosene Installer" class="square" hidden><span data-icon="update"></span></button>
+<button data-a="help" title="Help" aria-label="Help" class="square"><span data-icon="help"></span></button>
+<button data-a="cancel" title="Close" aria-label="Close installer" class="square close"><span data-icon="x"></span></button></header>
+<div id="content"></div>
+<footer id="foot"></footer></section>
+</main>
+<div class="note"><strong>Interactive preview.</strong><span>Every folder is an example and nothing on your PC changes.</span><button data-a="reset"><span data-icon="reset"></span>Reset</button></div>
+</div>
+<dialog id="dialog" aria-labelledby="dt"></dialog>
+<div id="announcer" class="sr" aria-live="polite"></div>
+<script>const docs=%%DOCS%%;
+%%APP%%
+</script>
+</body></html>

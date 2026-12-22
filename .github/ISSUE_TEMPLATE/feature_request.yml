@@ -1,0 +1,10 @@
+name: Feature request
+description: Suggest something for the installer
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like it to do, and what for?
+    validations:
+      required: true

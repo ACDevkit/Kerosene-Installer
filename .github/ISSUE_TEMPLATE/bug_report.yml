@@ -1,0 +1,29 @@
+name: Bug report
+description: The installer did something wrong, or didn't find your emulator
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Installer version and emulator
+      description: The version is at the top of Help (**?**).
+      placeholder: e.g., 1.0.0, installing on Vodka
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      placeholder: What you did, what the installer said, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Installation log
+      description: |
+        In the installer, choose **?**, then **Installation log**, then **Copy log**. It has no names or folders in it.
+        Older sessions are in `%LOCALAPPDATA%\Kerosene\Setup\Logs`.
+      render: text
+    validations:
+      required: true

@@ -1,0 +1,22 @@
+# Build output and tools
+dist/
+node_modules/
+*.log
+
+# Binaries go in GitHub Releases, not in the repository
+*.exe
+*.dll
+*.asi
+*.zip
+
+# Never in the repository: signing keys and local settings
+*.pfx
+*.p12
+*.pvk
+*.snk
+*.pem
+*.key
+.env
+.claude/
+.vs/
+.vscode/

@@ -1,0 +1,45 @@
+name: Check
+# Builds the installer and runs every check, as Build.ps1 -Test does on a PC. The EXE it makes is unsigned and for trying
+# a change out. Releases are signed and published by hand: see "Releasing" in docs/DEVELOPING.md.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Build and check
+        shell: powershell
+        run: .\Build.ps1 -Test
+      - name: Keep the pages it rendered
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pages
+          path: dist/desktop-*.png
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Keep the unsigned build
+        uses: actions/upload-artifact@v7
+        with:
+          name: Kerosene-Installer-unsigned
+          path: dist/Kerosene-Installer.exe
+          retention-days: 14

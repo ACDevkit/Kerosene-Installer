@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.png binary
+*.ttf binary
+*.woff2 binary
+# Checked byte for byte against their signature.
+tests/fixtures/* -text

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: A problem with the menu in game
+    url: https://github.com/ACDevkit/Kerosene/issues
+    about: Kerosene itself has its own repository.
+  - name: Discord
+    url: https://discord.gg/sDN7XhsYy7
+    about: Questions and help.
