@@ -17,10 +17,10 @@ static class Stub
         string mode = File.Exists(file) ? File.ReadAllText(file) : "";
         if (mode == "quit")
             return 1;
-        if (mode == "hang" || args.Length == 1 && args[0] == "--sleep")
-            Thread.Sleep(60000);
-        else if (args.Length == 2 && args[0] == "--updated")
+        if (mode != "hang" && args.Length == 2)
             using (var waiting = EventWaitHandle.OpenExisting(@"Local\KeroseneInstaller-Updated-" + args[1])) waiting.Set();
+        if (mode == "hang" || args.Length == 2 && args[0] == "--sleep")
+            Thread.Sleep(600000);  // until the test ends it, however slow the machine is
         return 0;
     }
 }

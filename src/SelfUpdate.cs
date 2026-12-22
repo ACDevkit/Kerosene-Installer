@@ -131,14 +131,26 @@ namespace KeroseneSetup
                         // It may have answered between the two checks.
                         if (running.WaitOne(0))
                             return;
-                        if (!p.HasExited)
-                        {
-                            p.Kill();
-                            p.WaitForExit(10000);
-                        }
+                        Stop(p);
                         throw new IOException("The new version didn't start.");
                     }
                 }
+        }
+
+        // Ends a program that may be ending by itself.
+        internal static void Stop(Process p)
+        {
+            try
+            {
+                p.Kill();
+            }
+            catch (InvalidOperationException)
+            {
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+            }
+            p.WaitForExit(10000);
         }
 
         // The new version's side: whether it was started by an update, and if so, tell the old one that it runs.

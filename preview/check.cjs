@@ -11,7 +11,7 @@ process.chdir(path.resolve(__dirname, '../dist'));
     p.on('request', r => {
       if (/^https?:/.test(r.url())) requests.push(r.url())
     });
-    p.setDefaultTimeout(2800);
+    p.setDefaultTimeout(30000);  // a build machine can be slow; the page's own clock is faked
     await p.goto(pathToFileURL(path.resolve('Kerosene-Installer.html')).href);
     await p.clock.install();
     const wait = ms => p.clock.runFor(ms), loc = a => p.locator('[data-a="' + a + '"]:visible').last(),

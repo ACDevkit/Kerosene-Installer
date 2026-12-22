@@ -1084,18 +1084,21 @@ namespace KeroseneSetup
 
                 // Over a program that's running, as it is for real.
                 string exe = running("self");
-                using (var open = Process.Start(new ProcessStartInfo(exe, "--sleep") { UseShellExecute = false }))
+                string up = Guid.NewGuid().ToString("N");
+                using (var started = new EventWaitHandle(false, EventResetMode.ManualReset, @"Local\KeroseneInstaller-Updated-" + up))
+                using (var open = Process.Start(new ProcessStartInfo(exe, "--sleep " + up) { UseShellExecute = false }))
                 {
                     try
                     {
+                        // Windows still reads the file while a program starts, so it isn't moved before that's over.
+                        Is(started.WaitOne(60000) && !open.HasExited, "the version to replace is running");
                         good.Apply(exe, next);
                         Is(Files.Digest(exe) == Files.Hash(next) && File.Exists(exe + ".old") && !File.Exists(exe + ".new"),
                            "the new version takes a running one's place");
                     }
                     finally
                     {
-                        open.Kill();
-                        open.WaitForExit();
+                        SelfUpdate.Stop(open);
                     }
                 }
                 SelfUpdate.CleanUp(exe);
@@ -1582,8 +1585,7 @@ namespace KeroseneSetup
                         foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe)))
                             using (p) if (Files.CI.Equals(p.MainModule.FileName, exe))
                             {
-                                p.Kill();
-                                p.WaitForExit();
+                                SelfUpdate.Stop(p);
                             }
                         if (mine)
                             gate.ReleaseMutex();
