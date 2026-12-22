@@ -10,6 +10,21 @@ To try the installer without touching your PC, open `Kerosene-Installer.html` in
 
 The sidebar shows real panels of Kerosene's menu drifting slowly, like the Workshop's header on kerosene.gg. They stop when Windows' **Show animations** setting is off, and while the installer is in the background or busy.
 
+## Check your download
+
+Each release has a file of SHA-256 checksums. In PowerShell, compare it with:
+
+```powershell
+Get-FileHash .\Kerosene-Installer.exe
+```
+
+## What it connects to
+
+- **GitHub**, for the latest Kerosene, ViceHook and Kerosene Installer releases.
+- **kerosene.gg**, only when you open the Workshop.
+
+It sends nothing about you or your PC beyond the request itself, and has no telemetry.
+
 ## Keep it as an app
 
 The EXE works on its own, from any folder. The first time you open it, it also offers to stay on your PC. Choose **Add to Start menu**, or do it later from **Help**, and it becomes a normal Windows app:

@@ -168,6 +168,13 @@ namespace KeroseneSetup
         internal void CheckHook(Target item, string latest)
         {
             targets.Add(item);
+            // Kerosene on one emulator and not on another: the first page has all its commands, and they fit.
+            targets.Add(new Discovery(discovery.Home).Identify(Tests.Example(@"beside\bin\larp-beside-fixture.exe")));
+            Welcome();
+            Snapshot("home-mixed");
+            var tools = page.Children.OfType<StackPanel>().First();
+            Tests.Is(tools.Children.Count == 4 && tools.Children.OfType<Button>().Sum(b => b.DesiredSize.Width) + tools.Margin.Left <= page.ActualWidth,
+                     "every command on the first page fits");
             Emulator(item);
             Tests.Is(Under(page).OfType<Button>().Any(b => System.Windows.Automation.AutomationProperties.GetName(b).StartsWith("Check ViceHook")),
                      "an emulator's page can check ViceHook");
@@ -278,6 +285,54 @@ namespace KeroseneSetup
             enc.Frames.Add(BitmapFrame.Create(bmp));
             using (var f = File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                                                     "desktop-" + file + ".png"))) enc.Save(f);
+        }
+        // The app's own pages for the README's picture (preview/readme.cjs), at twice their size: the first page, a real
+        // install into an example folder as it goes, and the last page.
+        internal void Pictures(IEnumerable<Target> all, Target pick, string examples)
+        {
+            const double height = 560;
+            Action<string> take = name =>
+            {
+                // The example folders, as they'd be on someone's PC.
+                foreach (var t in Under(page).OfType<TextBlock>().Where(t => t.Text.StartsWith(examples)))
+                    t.Text = @"D:\Games" + t.Text.Substring(examples.Length);
+                var view = (FrameworkElement)Content;
+                view.Measure(new Size(W, height));
+                view.Arrange(new Rect(0, 0, W, height));
+                view.UpdateLayout();
+                var bmp = new RenderTargetBitmap((int)W * 2, (int)height * 2, 192, 192, PixelFormats.Pbgra32);
+                bmp.Render(view);
+                var png = new PngBitmapEncoder();
+                png.Frames.Add(BitmapFrame.Create(bmp));
+                using (var f = File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "picture-" + name + ".png"))) png.Save(f);
+            };
+            Func<FrameworkElement, string> spot = e =>
+            {
+                var at = e.TransformToAncestor((Visual)Content).Transform(new Point(0, 0));
+                return "[" + String.Join(",", new[] { at.X, at.Y, e.ActualWidth, e.ActualHeight }.Select(
+                                 n => n.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))) + "]";
+            };
+            targets.AddRange(all);
+            Welcome();
+            take("home");
+            string install = spot(Under(page).OfType<Button>().Single(b => b.Content as string == "Install"));
+            Start(Mode.Install, false, new List<Target> { pick });
+            plan = new Plan(discovery.Home, source, mode, selected, plugins, true, false);
+            Commit();
+            int next = 0;
+            var bar = page.Children.OfType<ProgressBar>().Single();
+            bar.ValueChanged += (s, e) =>
+            {
+                if (e.NewValue < next)
+                    return;
+                take("install-" + (next / 10).ToString("00"));
+                next += 10;
+            };
+            Until(() => !busy);
+            take("done");
+            string key = spot(Under(page).OfType<Border>().First(b => System.Windows.Automation.AutomationProperties.GetName(b) == "Menu key " + pick.Key));
+            File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "pictures.json"),
+                              "{\"install\":" + install + ",\"key\":" + key + "}");
         }
         internal void CheckWorkshop(Target item, Catalog c)
         {
@@ -466,6 +521,10 @@ namespace KeroseneSetup
             Directory.CreateDirectory(Path.GetDirectoryName(p));
             File.WriteAllText(p, value, Files.Utf8);
             return p;
+        }
+        internal static string Example(string path)
+        {
+            return FileAt(path);
         }
         public static void Is(bool ok, string name)
         {
@@ -1488,6 +1547,22 @@ namespace KeroseneSetup
                 {
                     System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
                     Console.WriteLine(Release.Latest().Tag);
+                    return 0;
+                }
+                if (args.SequenceEqual(new[] { "--pictures" }))
+                {
+                    SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+                    var d = new Discovery(Path.Combine(root, "Local"));
+                    var larp = d.Identify(FileAt(@"LARP\bin\larp-picture-fixture.exe"));
+                    var vodka = d.Identify(FileAt(@"Vodka\vodka.exe"));
+                    var nerr = d.Identify(FileAt(@"Nerr\runtime\bin\larp.exe"));
+                    FileAt(vodka.Asi.Substring(root.Length + 1), "KEROSENE-VERSION:0.14.2-alpha:");
+                    FileAt(nerr.Asi.Substring(root.Length + 1), "KEROSENE-VERSION:" + Release.Bundled + ":");
+                    vodka.Refresh();
+                    nerr.Refresh();
+                    var show = new Wizard(d, true);
+                    show.Pictures(new[] { larp, vodka, nerr }, larp, root);
+                    show.Close();
                     return 0;
                 }
                 if (args.SequenceEqual(new[] { "--installer-check" }))

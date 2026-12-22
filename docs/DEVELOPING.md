@@ -44,6 +44,22 @@ These use the network or your PC, and are run by hand:
 | `dist\InstallerTests.exe --vicehook-check` | Fetches the latest ViceHook and compares each emulator's. Read only. |
 | `dist\InstallerTests.exe --installer-check` | Updates a copy in `dist` to the latest published installer |
 
+## The README's pictures
+
+The header shows the app's real pages, from a real install into an example folder. After a change to the first, installing or last page, draw it again:
+
+```powershell
+.\Build.ps1 -Test
+dist\InstallerTests.exe --pictures
+node preview/readme.cjs
+```
+
+It writes `header.webp`, `header-still.webp` (for people who turned animations off), the buttons, and `social.png`, the picture for the repository's link previews. `node preview/readme.cjs 0 2 8.5` draws only those seconds, into `dist`.
+
+## Contributing
+
+Bug reports and pull requests are welcome. For a problem with the installer, add its log (**?**, then **Installation log**). For the menu itself, use [Kerosene's issues](https://github.com/ACDevkit/Kerosene/issues). Read [DESIGN.md](DESIGN.md) before changing how the installer looks or what it says.
+
 ## The Kerosene release that's built in
 
 Players get new Kerosene releases without a new installer. Update the one built in for offline installs, or when a release has a kind of file the installer doesn't know:

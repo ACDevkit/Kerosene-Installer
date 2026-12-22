@@ -172,10 +172,10 @@ namespace KeroseneSetup
             {
                 var face = new StackPanel { Orientation = Orientation.Horizontal };
                 face.Children.Add(new TextBlock { Text = glyph, FontFamily = K.Icons, FontSize = 13,
-                                                  VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 1, 8, 0) });
+                                                  VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 1, 7, 0) });
                 face.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
-                var b = new Button { Content = face, Style = Look("K.Quiet"), Height = 34, FontSize = 13.5,
-                                     Padding = new Thickness(10, 0, 12, 0), Margin = new Thickness(0, 0, 4, 0) };
+                var b = new Button { Content = face, Style = Look("K.Quiet"), Height = 34, FontSize = 13,
+                                     Padding = new Thickness(10, 0, 8, 0), Margin = new Thickness(0) };
                 AutomationProperties.SetName(b, label.TrimEnd('…'));
                 b.Click += (s, e) =>
                 {
