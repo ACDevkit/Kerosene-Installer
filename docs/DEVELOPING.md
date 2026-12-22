@@ -73,11 +73,14 @@ Players get new Kerosene releases without a new installer. Update the one built 
 The version is `SetupVersion` in `src/Window.cs`, and nowhere else. Installed copies offer a release to their users as soon as it's published, so publishing comes last.
 
 1. Set `SetupVersion`, and add the version to the top of [CHANGELOG.md](../CHANGELOG.md).
-2. Run `.\Build.ps1 -Test`, commit, push, and wait for the checks on GitHub.
-3. Sign `dist\Kerosene-Installer.exe`, with a timestamp so the signature outlasts the certificate. Don't build again after this.
-4. Run `.\Package.ps1`. It checks the version and the signature, then writes the checksums and the release notes to `dist\release`. The checksums have to be made after signing, because signing changes the file.
-5. Make a draft, look at it on GitHub, then publish it. `Package.ps1` prints the command.
-6. Run `dist\InstallerTests.exe --installer-check`.
+2. Run `.\Build.ps1 -Test`, commit and push to `main`.
+3. On GitHub, open **Actions > Release** and choose **Run workflow**. It builds from `main`, runs every check, signs the EXE with a timestamp, and makes a draft release with its checksums and notes.
+4. Look at the draft, then choose **Publish release**.
+5. Run `dist\InstallerTests.exe --installer-check`. It updates a test copy from the release, as a player's installer would.
+
+A run that failed can be started again: it replaces its own draft, and never a published release.
+
+The signed EXE is the one GitHub built, not the one in your `dist`. Don't change it afterwards, because any edit breaks the signature. The signing account's details are in the repository's `release` environment, which only takes `main`. There are no passwords or keys: the account trusts that environment, and the run shows the exact subject it has to trust.
 
 What the self-update relies on, so don't change it without a plan for the copies already out there:
 

@@ -1,6 +1,6 @@
 name: Check
 # Builds the installer and runs every check, as Build.ps1 -Test does on a PC. The EXE it makes is unsigned and for trying
-# a change out. Releases are signed and published by hand: see "Releasing" in docs/DEVELOPING.md.
+# a change out. Releases come from release.yml: see "Releasing" in docs/DEVELOPING.md.
 on:
   push:
     branches: [main]

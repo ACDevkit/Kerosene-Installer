@@ -12,6 +12,7 @@ The first release of Kerosene Installer, from its own repository.
 - **Safe changes.** You see every change before it's made. Every file it replaces is backed up, and a failed or cancelled install is rolled back.
 - **A real app, if you want it.** It can add itself to the Start menu, Windows Search and Installed apps. It's still one EXE that works without that, with no administrator rights.
 - **Updates itself when you say so.** A download icon beside **?** appears when a newer installer is out.
+- **Signed.** The EXE has a digital signature, and a signed installer only updates to one from the same publisher.
 
 The installer was called Kerosene Setup before. Backups, receipts and logs from it keep working.
 

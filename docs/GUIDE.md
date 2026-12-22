@@ -12,10 +12,18 @@ The sidebar shows real panels of Kerosene's menu drifting slowly, like the Works
 
 ## Check your download
 
-Each release has a file of SHA-256 checksums. In PowerShell, compare it with:
+The EXE is signed: right-click it and choose **Properties > Digital Signatures**. Windows can still show a warning while a release is new.
+
+Each release also has a file of SHA-256 checksums. In PowerShell, compare it with:
 
 ```powershell
 Get-FileHash .\Kerosene-Installer.exe
+```
+
+If you have the GitHub CLI, this shows that the file was built and signed on GitHub from this repository's code:
+
+```powershell
+gh attestation verify Kerosene-Installer.exe -R ACDevkit/Kerosene-Installer
 ```
 
 ## What it connects to
