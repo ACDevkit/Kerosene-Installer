@@ -20,12 +20,6 @@ Each release also has a file of SHA-256 checksums. In PowerShell, compare it wit
 Get-FileHash .\Kerosene-Installer.exe
 ```
 
-If you have the GitHub CLI, this shows that the file was built and signed on GitHub from this repository's code:
-
-```powershell
-gh attestation verify Kerosene-Installer.exe -R ACDevkit/Kerosene-Installer
-```
-
 ## What it connects to
 
 - **GitHub**, for the latest Kerosene, ViceHook and Kerosene Installer releases.

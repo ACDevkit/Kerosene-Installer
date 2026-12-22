@@ -27,6 +27,7 @@ If the build can't write `Kerosene-Installer.exe`, close the installer you have 
 | `src/Window.cs`, `src/Wizard.cs`, `src/WorkshopPages.cs`, `src/Style.cs` | The window, its pages and its look |
 | `preview/` | The HTML preview: the same flow on example folders |
 | `tests/` | The desktop checks, and a stand-in program for the self-update ones |
+| `tools/` | Gets the signed EXE for `Release.ps1` |
 | `art/`, `fonts/` | Kerosene's pictures and the brand fonts |
 
 The code's namespace, its lock and its folder (`%LOCALAPPDATA%\Kerosene\Setup`) still use Setup, the app's first name, so backups and receipts from earlier versions keep working.
@@ -66,7 +67,8 @@ Players get new Kerosene releases without a new installer. Update the one built 
 
 1. Check the new release's ZIPs against its `SHA256SUMS.txt` and GitHub's asset digests.
 2. Update the version and both hashes in `Build.ps1` and `src/Release.cs`, and the version in `preview/app.js`.
-3. Run `.\Build.ps1 -Test`. "Verified embedded release packages" fails if there's a file the installer doesn't know.
+3. Its `Kerosene.asi`, `ViceHook.dll` and `xinput1_4.dll` have to be signed, or the installer can't be signed either. `SDL3.dll` is allowed by its hash, so a new version of it has to be added on the signing side first.
+4. Run `.\Build.ps1 -Test`. "Verified embedded release packages" fails if there's a file the installer doesn't know.
 
 ## Releasing
 
@@ -74,13 +76,13 @@ The version is `SetupVersion` in `src/Window.cs`, and nowhere else. Installed co
 
 1. Set `SetupVersion`, and add the version to the top of [CHANGELOG.md](../CHANGELOG.md).
 2. Run `.\Build.ps1 -Test`, commit and push to `main`.
-3. On GitHub, open **Actions > Release** and choose **Run workflow**. It builds from `main`, runs every check, signs the EXE with a timestamp, and makes a draft release with its checksums and notes.
-4. Look at the draft, then choose **Publish release**.
+3. Run `.\Release.ps1`. It asks for the signed EXE, waits for it, and makes a draft release with its checksums and notes. It takes about 5 minutes and needs `gh` signed in as ACDevkit.
+4. Look at the draft on GitHub, then choose **Publish release**.
 5. Run `dist\InstallerTests.exe --installer-check`. It updates a test copy from the release, as a player's installer would.
 
-A run that failed can be started again: it replaces its own draft, and never a published release.
+If `Release.ps1` stops, run it again: it replaces its own draft, and never a published release.
 
-The signed EXE is the one GitHub built, not the one in your `dist`. Don't change it afterwards, because any edit breaks the signature. The signing account's details are in the repository's `release` environment, which only takes `main`. There are no passwords or keys: the account trusts that environment, and the run shows the exact subject it has to trust.
+The signed EXE is built and signed on GitHub from the commit on `main`, after the same checks as `Build.ps1 -Test`. It isn't the one in your `dist`. Don't change it afterwards, because any edit breaks the signature. Every program inside it has to be signed too, or it's refused: see the section above.
 
 What the self-update relies on, so don't change it without a plan for the copies already out there:
 
