@@ -449,7 +449,7 @@ namespace KeroseneSetup
         // The newest list a copy of Kerosene has seen (settings.ini, as the game keeps it).
         public static long Sequence(Target t)
         {
-            var m = Regex.Match(Files.Text(t.Settings), @"(?im)^\s*workshop_sequence\s*=\s*(\d+)");
+            var m = Regex.Match(t.Text(t.Settings), @"(?im)^\s*workshop_sequence\s*=\s*(\d+)");
             long s;
             return m.Success && Int64.TryParse(m.Groups[1].Value, out s) ? s : 0;
         }
@@ -512,7 +512,7 @@ namespace KeroseneSetup
 
         public static Dictionary<string, object> Installed(Target t)
         {
-            string text = Files.Text(InstalledPath(t));
+            string text = t.Text(InstalledPath(t));
             if (text.Trim().Length == 0)
                 return new Dictionary<string, object>();
             try

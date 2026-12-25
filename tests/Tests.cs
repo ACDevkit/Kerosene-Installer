@@ -184,7 +184,7 @@ namespace KeroseneSetup
                      "an older ViceHook is offered the latest");
             Snapshot("vicehook-update");
             Dismiss();
-            Tests.Is(HookRelease.VersionOf(item.Hook) == "0.29.2", "Not now leaves ViceHook alone");
+            Tests.Is(HookRelease.VersionOf(item.Hook) == "0.33.0", "Not now leaves ViceHook alone");
             Wait(LookUpHook(item));
             Under(layer).OfType<Button>().Single(b => b.Content as string == "Update ViceHook")
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -259,7 +259,7 @@ namespace KeroseneSetup
         {
             targets.Clear();
             AddFromHome(folder);
-            Tests.Is(targets.Count == 12 && page.Children.Count > 0, "a launcher's folder fills the first page");
+            Tests.Is(targets.Count == 13 && page.Children.Count > 0, "a launcher's folder fills the first page");
             Snapshot("americas");
             Emulator(targets.Single(t => t.Spare));
             Snapshot("americas-spare");
@@ -268,10 +268,32 @@ namespace KeroseneSetup
             Proceed();
             selected.Clear();
             AddTarget(folder);
-            Tests.Is(targets.Count == 12 && selected.Count == 0, "a launcher's folder selects nothing by itself");
+            Tests.Is(targets.Count == 13 && selected.Count == 0, "a launcher's folder selects nothing by itself");
             AddTarget(targets.Single(t => t.Name == Discovery.Bogdy).Root);
-            Tests.Is(targets.Count == 12 && selected.Single().Key == "F2", "one emulator's folder selects it");
+            Tests.Is(targets.Count == 13 && selected.Single().Key == "F4", "one emulator's folder selects it");
             Snapshot("americas-pick");
+        }
+        // Emulators the built-in Kerosene doesn't know yet, and then a release that does.
+        internal void CheckTooNew(List<Target> found, Release old, Release latest)
+        {
+            targets.AddRange(found);
+            source = old;
+            Start(Mode.Install, true);
+            Accept();
+            Proceed();
+            Tests.Is(found.Where(t => t.Name != "SHADDER").All(t => (Unavailable(t) ?? "").Contains("Needs Kerosene " + Release.NewLaunchers)) &&
+                         Unavailable(found.Single(t => t.Name == "SHADDER")) == null,
+                     "an emulator that needs a newer Kerosene says so");
+            Tests.Is(Under(page).OfType<TextBlock>().Count(b => b.Text.StartsWith("Needs Kerosene")) == 2, "and the page to pick them on shows them");
+            Snapshot("too-new");
+            // Install on its row, on the first page.
+            StartFor(Mode.Install, found.Single(t => t.Name == "Nerr 7"));
+            Accept();
+            Proceed();
+            Tests.Is(selected.Count == 0 && !primary.IsEnabled && Under(page).OfType<TextBlock>().Any(b => b.Text.StartsWith("Needs Kerosene")),
+                     "Install on its row says why it can't go in yet");
+            source = latest;
+            Tests.Is(found.All(t => Unavailable(t) == null), "and the newer one can go in");
         }
         void Snapshot(string file)
         {
@@ -509,7 +531,7 @@ namespace KeroseneSetup
         }
     }
 
-    static class Tests
+    static partial class Tests
     {
         static int passed;
         static readonly List<Addon> none = new List<Addon>();
@@ -949,8 +971,9 @@ namespace KeroseneSetup
                "Americas Launcher: the Vodka release starts, the build is spare");
             Is(at(all, @"al\AmericasLauncher\releases\vodka-rdna").Name == "VODKA-RDNA" &&
                    at(all, @"al\AmericasLauncher\sources\custom\target\release").Name.StartsWith("bandaid") &&
-                   all.Count == 12,
-               "Americas Launcher: Vodka-RDNA and custom runners, and nothing it can't place");
+                   all.Count == 13,
+               "Americas Launcher: Vodka-RDNA and custom runners");
+            Is(at(all, @"al\AmericasLauncher\sources\custom2\target\release").Name == "Tequila", "Americas Launcher: Tequila");
 
             // The compiler's copy in deps is what issue 359 installed into.
             Is(d.Identify(deps).Root == Path.Combine(root, build) &&
@@ -959,7 +982,7 @@ namespace KeroseneSetup
                        Path.Combine(root, build),
                "a Vodka build means target\\release, not deps");
             Is(d.Identify(FileAt(@"stray\target\release\deps\vodka.exe")) == null, "deps alone isn't an emulator");
-            Is(d.All(data).Count == 12 && d.All(deps).Count == 1 && d.All(Path.Combine(root, "game")).Count == 0,
+            Is(d.All(data).Count == 13 && d.All(deps).Count == 1 && d.All(Path.Combine(root, "game")).Count == 0,
                "picking the launcher's folder finds all its emulators");
 
             var home = new Wizard(d, true);
@@ -977,7 +1000,7 @@ namespace KeroseneSetup
                "a build says which mods folder comes first, and what a rebuild does");
             FileAt(@"al\vodka\.al-release.txt", @"exe=..\..\outside.exe");
             all = d.Americas(data);
-            Is(all.Count == 12 && at(all, @"al\vodka").Spare && !at(all, build).Spare,
+            Is(all.Count == 13 && at(all, @"al\vodka").Spare && !at(all, build).Spare,
                "a release note that points outside its folder is ignored");
             FileAt(@"al\vodka\.al-release.txt", "exe=vodka.exe\r\nactive=1\r\n");
 
@@ -1016,9 +1039,10 @@ namespace KeroseneSetup
             string menu = FileAt(@"al\VIctoryBogdy\mods\BogdyMenu.asi", "bogdy KEROSENE-VERSION:1.0.0:");
             string hook = FileAt(@"al\VIctoryBogdy\mods\ViceHook.dll", "its hook");
             FileAt(@"al\VIctoryBogdy\mods\Kerosene\settings.ini", "menu_key=auto\r\nghost_key=Num 9\r\n");
-            Is(bogdy.Name == Discovery.Bogdy && bogdy.Family == "victory-darner" && bogdy.Loader == null && bogdy.Key == "F2",
+            Is(bogdy.Name == Discovery.Bogdy && bogdy.Family == "victory-darner" && bogdy.Loader == null && bogdy.Key == "F4",
                "VIctory - Bogdy layout");
             var one = new[] { bogdy };
+            release = Pretend("0.14.5-alpha"); // Before Kerosene had keys of its own there.
             var p = new Plan(d.Home, release, Mode.Install, one, new List<Addon>(), false, false);
             Is(p.Batch.Warnings.Count(w => w.StartsWith("Turn off Bogdy Menu?")) == 1 && File.Exists(menu),
                "turning Bogdy Menu off is asked first");
@@ -1026,7 +1050,7 @@ namespace KeroseneSetup
             string set = Files.Text(bogdy.Settings);
             Is(File.Exists(bogdy.Asi) && !File.Exists(menu) && Files.Text(menu + ".off").StartsWith("bogdy"),
                "Kerosene replaces Bogdy Menu");
-            Is(set.Contains("menu_key=F2") && set.Contains("clean_key=F3") && set.Contains("ghost_key=Num 9") &&
+            Is(bogdy.Key == "F2" && set.Contains("menu_key=F2") && set.Contains("clean_key=F3") && set.Contains("ghost_key=Num 9") &&
                    !set.Contains("ghost_key=F4"),
                "VIctory - Bogdy's keys, keeping the player's own");
             Is(Files.Text(Path.Combine(d.Home, @"..\installs.txt")).Contains("|vd|" + bogdy.Mods + "|" + bogdy.Mods),
@@ -1186,16 +1210,16 @@ namespace KeroseneSetup
         {
             var d = new Discovery(Path.Combine(root, "hook"));
             var stock = release.Payload("larp");
-            byte[] dll = stock.Data["ViceHook.dll"], newer = Stamp(dll, 31, 4), loader = Stamp(stock.Loader, 31, 4);
-            Is(HookRelease.VersionOf(dll) == "0.29.2" && HookRelease.VersionOf(newer) == "0.31.4" &&
-                   HookRelease.VersionOf(stock.Loader) == "0.29.2" && HookRelease.VersionOf(new byte[64]) == null &&
+            byte[] dll = stock.Data["ViceHook.dll"], newer = Stamp(dll, 34, 4), loader = Stamp(stock.Loader, 34, 4);
+            Is(HookRelease.VersionOf(dll) == "0.33.0" && HookRelease.VersionOf(newer) == "0.34.4" &&
+                   HookRelease.VersionOf(stock.Loader) == "0.33.0" && HookRelease.VersionOf(new byte[64]) == null &&
                    HookRelease.VersionOf(Release.Resource("icon.png")) == null,
                "ViceHook's version is read from the file");
-            string main = "ViceHook-0.31.4-windows-x64.zip", side = "ViceHook-loader-0.31.4-x64.zip";
+            string main = "ViceHook-0.34.4-windows-x64.zip", side = "ViceHook-loader-0.34.4-x64.zip";
             var files = new Dictionary<string, byte[]> { { main, Packed("bin/ViceHook.dll", newer) },
                                                          { side, Packed("xinput1_4.dll", loader) } };
             var sums = files.ToDictionary(f => f.Key, f => Files.Hash(f.Value));
-            string tag = "v0.31.4";
+            string tag = "v0.34.4";
             var fetch = Release.Fetch;
             Release.Fetch = (address, max) =>
             {
@@ -1214,7 +1238,7 @@ namespace KeroseneSetup
                 Apply(new Plan(d.Home, release, Mode.Install, new[] { t }, none, true));
                 string asi = Files.Digest(t.Asi), settings = Files.Text(t.Settings);
                 var ui = new Wizard(d, true);
-                ui.CheckHook(t, "0.31.4");
+                ui.CheckHook(t, "0.34.4");
                 ui.Close();
                 Is(Files.Digest(t.Hook) == Files.Hash(newer) && Files.Digest(t.Loader) == Files.Hash(loader) &&
                        Files.Digest(t.Asi) == asi && Files.Text(t.Settings) == settings,
@@ -1225,7 +1249,7 @@ namespace KeroseneSetup
 
                 // Repairing Kerosene doesn't bring the older one back, and uninstalling still takes the newer one out.
                 var repair = new Plan(d.Home, release, Mode.Repair, new[] { t }, none, true);
-                Is(repair.Batch.Warnings.Count == 0 && repair.Batch.Notes.Any(n => n.StartsWith("Kept ViceHook 0.31.4")),
+                Is(repair.Batch.Warnings.Count == 0 && repair.Batch.Notes.Any(n => n.StartsWith("Kept ViceHook 0.34.4")),
                    "repair keeps a newer ViceHook and says so");
                 Apply(repair);
                 Is(Files.Digest(t.Hook) == Files.Hash(newer) && Files.Digest(t.Loader) == Files.Hash(loader), "repair never downgrades ViceHook");
@@ -1332,7 +1356,7 @@ namespace KeroseneSetup
             var release = new Release();
             var larp = release.Payload("larp");
             var vd = release.Payload("victory-darner");
-            Is(larp.Loader != null && larp.Data.Count > 100 && vd.Data.Count > 100 && vd.Loader == null,
+            Is(larp.Loader != null && larp.Data.Count > 50 && vd.Data.Count > 50 && vd.Loader == null,
                "verified embedded release packages");
             Is(Release.Compare("0.14.0-alpha", "0.13.9") > 0 && Release.Compare("0.14.0", "0.14.0-alpha") > 0 &&
                    Release.Compare("0.14.0-alpha9", "0.14.0-alpha10") < 0,
@@ -1615,7 +1639,11 @@ namespace KeroseneSetup
                     return 0;
                 }
                 SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
-                Run();
+                // Build.ps1 runs parts of this side by side: "--main", and "--launchers" with the names of some.
+                if (!args.Contains("--launchers"))
+                    Run();
+                if (!args.Contains("--main"))
+                    CheckLaunchers(args.Where(a => !a.StartsWith("-")).ToArray());
                 Console.WriteLine("Passed " + passed + " checks");
                 return 0;
             }

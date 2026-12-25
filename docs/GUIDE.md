@@ -56,14 +56,29 @@ The old version is kept until the new one says it's running. If the new one does
 4. Pick one or more emulators. If yours is missing, paste its folder or choose **Browse…** and pick the folder you start the game from.
 5. Add addons or themes if you like, and choose whether Kerosene checks for updates.
 6. Check the review: what the installer does to each emulator, every warning, and the full list of files. Then choose **Install**.
-7. Start the game as usual. The last page shows the key for each emulator. For LARP and VODKA it's **F4**. On a controller, hold **RB** and press **D-pad left**.
+7. Start the game as usual. The last page shows the key for each emulator. For LARP and VODKA it's **F4**. On a controller, press **RB** and **D-pad left** together (PlayStation: **R1** and **Left**).
 
 A copy that already has Kerosene is updated or repaired instead, and the button says so. If you play a custom build of `Kerosene.asi`, back it up first. The installer puts in the official release and warns before replacing a build it doesn't recognise.
 
 The installer recognises:
-- LARP and its common variants, VODKA, VODKA-RDNA and Nerr;
-- MiniXS, SHADDER, bandaid and Darner;
+- LARP and its common variants, VODKA, VODKA-RDNA, Vodka Continued, Tequila and Nerr;
+- MiniXS, SHADDER, bandaid, Darner and DarlingLucia;
 - the VIctory family (VIctory, foxhound, Ocean Drive, VIctory - Bogdy).
+
+### Launchers with a switch of their own
+
+Some launchers load Kerosene only when their own settings say so. The installer changes that one setting, backs the file up first, and the review lists it. Close the launcher before you start: one that's running would write its old settings back.
+
+| Launcher | Where Kerosene goes | What's switched on | Menu key |
+| --- | --- | --- | --- |
+| Nerr 7 | `runtime\kerosene` | `trainer = kerosene` in `runtime\options.ini` | **F11** |
+| SHADDER 12 | `engine\mods`, and `engine\mods-optional`, which its launcher copies from | Its Mod Menu, in `shadder-v12.ini`. This turns worldsmith off. | **F4** |
+| DarlingLucia | `Mods` in its data folder | `allowNativeMods` in `launcher-settings.json` | **F9** |
+
+- **DarlingLucia** makes its settings when it first starts. If the last page says there's one more step, start it once, close it, and choose **Repair**.
+- **Coming from Nerr 6:** your settings move along to Nerr 7's folder. The older Kerosene and its loader are taken out, because Nerr 7 doesn't start with them there.
+- **Darner** loads mods from `%LOCALAPPDATA%\darner\mods`, also when you picked another home folder. A Kerosene beside `darner.exe` runs before that one, so the installer updates both.
+- **Nerr 7, DarlingLucia and Tequila** need Kerosene 0.15.0 or newer. That one is built into the installer.
 
 ### With the Americas Launcher
 
@@ -78,11 +93,11 @@ It reads the launcher's settings, so folders you moved or chose there are found 
 
 - **Vodka built from source** runs from `target\release`. The `vodka.exe` in `target\release\deps` is never started, so Kerosene can't load from there. If you pick `deps`, the installer uses `target\release`.
 - **Two Vodkas:** the emulator's page says when the launcher starts Vodka from another folder. Install Kerosene on the one it starts.
-- **VIctory - Bogdy** comes with Bogdy Menu, which uses the same keys as Kerosene. The installer asks before turning it off, and uninstalling Kerosene turns it back on. Kerosene's menu opens with **F2** there.
+- **VIctory - Bogdy** comes with Bogdy Menu, which uses the same keys as Kerosene. The installer asks before turning it off, and uninstalling Kerosene turns it back on. Kerosene's menu opens with **F4** there, or still **F2** if installer 1.0.0 put it in. You can change it in the menu's settings.
 
 This follows the launcher's source code (3.5.4) and is tested on made-up folders. It hasn't been tried in the game yet.
 
-For Nerr, turn off its own DLL/ASI loader so plugins don't load twice. For Darner, the installer turns on mods in `darner-settings.txt`, and the review lists that change. Kerosene's [install guides](https://github.com/ACDevkit/Kerosene/tree/main/release) cover special cases.
+For Nerr 6 and older, turn off its own DLL/ASI loader so plugins don't load twice. For Darner, the installer turns on mods in `darner-settings.txt`, and the review lists that change. Kerosene's [install guides](https://github.com/ACDevkit/Kerosene/tree/main/release) cover special cases.
 
 ## Addons and themes
 

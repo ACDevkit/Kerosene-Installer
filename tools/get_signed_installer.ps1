@@ -1,7 +1,7 @@
 <#
   Kerosene Installer: get a signed Kerosene-Installer.exe for one commit.
 
-    powershell -NoProfile -ExecutionPolicy Bypass -File tools\get_signed_installer.ps1 -Commit <full commit ID> -Version 1.0.0
+    powershell -NoProfile -ExecutionPolicy Bypass -File tools\get_signed_installer.ps1 -Commit <full commit ID> -Version 1.5.0
 
   It opens an issue on github.com/0x000NULL/kerosene-signing. A workflow there builds the installer from that commit of
   github.com/ACDevkit/Kerosene-Installer (npm ci, Build.ps1 -Test), looks inside it, signs it and closes the issue. This waits for

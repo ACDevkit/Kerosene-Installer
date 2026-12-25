@@ -141,7 +141,7 @@ namespace KeroseneSetup
     {
         public const double W = 970, H = 690;
         // The installer's version, and the only place it's written: the file's details, the preview and the release use it.
-        public const string SetupVersion = "1.0.0";
+        public const string SetupVersion = "1.5.0";
         internal const string Discord = "https://discord.gg/sDN7XhsYy7", Fluxer = "https://fluxer.gg/FzUNNmdM";
         readonly StackPanel page = new StackPanel(), steps = new StackPanel(), buttons = Bar(), footLeft = Bar();
         readonly ScrollViewer scroll = new ScrollViewer();

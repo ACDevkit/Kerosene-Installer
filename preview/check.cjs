@@ -254,9 +254,9 @@ process.chdir(path.resolve(__dirname, '../dist'));
     assert.equal(await p.locator('[data-a="emu-update:0"]').count() + await p.locator('[data-a="emu-add:1"]').count(), 2);
     // ViceHook on its own: an older one is offered an update, and then it's current.
     await click('emu:0', 'emu-hook:0');
-    await see('The latest release is 0.29.2');
+    await see('The latest release is 0.33.0');
     await click('hookupdate:0');
-    await see('now has ViceHook 0.29.2');
+    await see('now has ViceHook 0.33.0');
     await click('dismiss', 'emu-hook:0');
     await see('ViceHook is up to date');
     await click('dismiss', 'back');

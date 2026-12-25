@@ -1,5 +1,5 @@
 'use strict';
-const $ = id => document.getElementById(id), version = '0.14.5-alpha', old = '0.13.1-alpha';
+const $ = id => document.getElementById(id), version = '0.15.0-alpha', old = '0.13.1-alpha';
 const paths = {
   scan:
       'M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M2 12h20M7 8h10M7 16h10',
@@ -68,7 +68,7 @@ const status = t => !t.v ? {icon: 'add', cls: 'muted', text: 'No Kerosene yet'} 
     t.v === old ? {icon: 'update', cls: 'amber', text: 'Update available: ' + t.v + ' to ' + version} :
                   {icon: 'check', cls: 'ok', text: 'Up to date, ' + t.v};
 // ViceHook in the examples: older copies of Kerosene came with an older one.
-const hookNow = '0.29.2';
+const hookNow = '0.33.0';
 const hookOf = t => t.hook || (t.v === old ? '0.27.0' : hookNow);
 const nextStep = t => !t.v ? 'add' : t.v === old ? 'update' : t.damaged ? 'repair' : '';
 const rank = t => nextStep(t) && t.v ? 0 : t.v ? 1 : 2;
@@ -101,14 +101,15 @@ const setupNext = setupVersion.replace(/\d+$/, n => +n + 1);
 const names = [
   'LARP', 'VODKA', 'VIctory', 'Darner', 'Nerr', 'LARP-AMD', 'VODKA-RDNA', 'GIMZZY', 'LARP-More-Better',
   'LarpCity', 'bandaid', 'MiniXS', 'SHADDER', 'foxhound', 'Ocean Drive',
-  'VIctory - Bogdy'
+  'VIctory - Bogdy', 'Nerr 7', 'DarlingLucia', 'Vodka Continued', 'Tequila'
 ];
 const key = n => n === 'Darner'                        ? 'F6' :
     n === 'Nerr'                                       ? 'F5' :
-    n === 'VIctory - Bogdy'                            ? 'F2' :
+    n === 'Nerr 7'                                     ? 'F11' :
+    n === 'DarlingLucia'                               ? 'F9' :
     ['VIctory', 'foxhound', 'Ocean Drive'].includes(n) ? 'F7' :
                                                          'F4';
-const pack = n => ['F7', 'F6', 'F2'].includes(key(n)) ? 'VIctory / Darner' : 'LARP';
+const pack = n => ['F7', 'F6', 'F9'].includes(key(n)) || n === 'VIctory - Bogdy' ? 'VIctory / Darner' : 'LARP';
 const folder = n => (n === 'VODKA' ? 'E:' : 'D:') + '\\Games\\' + n;
 const make = (n, v = '', path = folder(n)) => ({
   n,
@@ -645,8 +646,8 @@ function render() {
             '</div>' +
             (removed ?
                  '' :
-                 '<div class="controller">On a controller, hold <span class="key">RB</span> and press ' +
-                     '<span class="key">D-pad left</span> (Xbox), or <span class="key">R1</span> and ' +
+                 '<div class="controller">On a controller, press <span class="key">RB</span> and ' +
+                     '<span class="key">D-pad left</span> together (Xbox), or <span class="key">R1</span> and ' +
                      '<span class="key">Left</span> (PlayStation).</div>') +
             (wear !== null && plugins.has(wear) ?
                  info('Kerosene starts in the theme Neon Nights. Change it any time in Settings > Appearance.', 'success') : '') +

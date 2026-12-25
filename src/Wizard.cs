@@ -53,11 +53,12 @@ namespace KeroseneSetup
             if (!Release.Valid(t.Version))
                 return "Unknown version";
             int c = Release.Compare(t.Version, source.Tag);
-            return t.Version + (c < 0 ? ", update available" : c == 0 ? ", up to date" : ", newer than the installer's");
+            return t.Version + (Older(t) ? ", update available" : c == 0 ? ", up to date" : ", newer than the installer's");
         }
         bool Older(Target t)
         {
-            return t.Installed && Release.Valid(t.Version) && Release.Compare(t.Version, source.Tag) < 0;
+            return t.Installed && Release.Valid(t.Version) &&
+                   (Release.Compare(t.Version, source.Tag) < 0 || Release.Compare(t.Version, source.Tag) == 0 && t.Elsewhere);
         }
 
         // ---- The first page: your emulators -------------------------------------------------------------------------
@@ -83,6 +84,12 @@ namespace KeroseneSetup
                 return "Kerosene, version unknown";
             }
             int c = Release.Compare(t.Version, source.Tag);
+            if (c == 0 && t.Elsewhere)
+            {
+                glyph = Glyph.Download;
+                color = K.Warn;
+                return "Update available: " + t.Version + " is in an older folder";
+            }
             glyph = c < 0 ? Glyph.Download : c == 0 ? Glyph.Check : Glyph.Info;
             color = c < 0 ? K.Warn : c == 0 ? K.Good : K.Muted;
             return c < 0 ? "Update available: " + t.Version + " to " + source.Tag
@@ -241,7 +248,8 @@ namespace KeroseneSetup
             var all = discovery.All(folder);
             Files.Require(all.Count != 0, "There's no supported emulator in that folder. Choose the folder you start the game from.");
             manualFolders.Add(Files.Full(folder));
-            targets.RemoveAll(x => all.Any(t => Files.CI.Equals(x.Mods, t.Mods)));
+            Predicate<Target> again = x => Discovery.Known(all, x);
+            targets.RemoveAll(again);
             targets.InsertRange(0, all);
             if (all.Count == 1)
                 Emulator(all[0]);
@@ -309,7 +317,7 @@ namespace KeroseneSetup
             Add(new Border { Background = K.Raised, Padding = new Thickness(18, 14, 18, 6), Child = facts }, 0, 4);
             Section("What to do", 18);
             var next = NextStep(t);
-            bool current = t.Installed && Release.Valid(t.Version) && Release.Compare(t.Version, source.Tag) == 0;
+            bool current = !t.Elsewhere && t.Installed && Release.Valid(t.Version) && Release.Compare(t.Version, source.Tag) == 0;
             if (next == Mode.Install)
                 ActionRow("Install Kerosene", "Kerosene " + source.Tag + " and ViceHook, with addons and themes if you like.", null,
                           () => StartFor(Mode.Install, t), true);
@@ -617,6 +625,8 @@ namespace KeroseneSetup
         // Match the version checks in Plan before asking for optional components.
         string Unavailable(Target t)
         {
+            if (mode != Mode.Addons && mode != Mode.Remove && t.TooNew(source.Tag))
+                return "Needs Kerosene " + t.Since + " or newer. Use Check for updates on the first page.";
             if (!t.Installed)
                 return mode == Mode.Install ? null : "Kerosene isn't installed here yet.";
             if (mode == Mode.Addons || mode == Mode.Remove)
@@ -630,7 +640,7 @@ namespace KeroseneSetup
                 return "Newer than the installer's " + source.Tag + ". Use Check for updates on the first page.";
             if (mode == Mode.Repair && comparison < 0)
                 return "Older version. Update it to " + source.Tag + " instead.";
-            if (mode == Mode.Update && comparison == 0)
+            if (mode == Mode.Update && comparison == 0 && !t.Elsewhere)
                 return "Already up to date.";
             return null;
         }
@@ -644,6 +654,8 @@ namespace KeroseneSetup
             if (!Release.Valid(t.Version))
                 return "Replace unknown version";
             int c = Release.Compare(t.Version, source.Tag);
+            if (c == 0 && t.Elsewhere)
+                return "Move to Darner's own folder";
             return c < 0 ? t.Version + " to " + source.Tag : "Repair " + t.Version;
         }
 
@@ -660,7 +672,7 @@ namespace KeroseneSetup
             Files.Require(ready.Count != 0, Unavailable(all[0]));
             manualFolders.Add(Files.Full(folder));
             pendingPath = "";
-            Predicate<Target> again = x => all.Any(t => Files.CI.Equals(x.Mods, t.Mods));
+            Predicate<Target> again = x => Discovery.Known(all, x);
             selected.RemoveAll(again);
             targets.RemoveAll(again);
             targets.InsertRange(0, all);
@@ -677,7 +689,7 @@ namespace KeroseneSetup
                 try
                 {
                     foreach (var item in discovery.All(folder))
-                        if (!found.Any(t => Files.CI.Equals(t.Mods, item.Mods)))
+                        if (!Discovery.Known(found, item))
                             found.Add(item);
                 }
                 catch (InvalidDataException) { /* Never reuse an invalid path. */ }
@@ -790,7 +802,7 @@ namespace KeroseneSetup
                 AutomationProperties.SetName(box, item.Name + ", " + Plans(item) + ", " + item.Mods);
                 Add(box, 0, 2);
             }
-            var skipped = targets.Where(x => x.Installed && Unavailable(x) != null).ToList();
+            var skipped = targets.Where(x => (x.Installed || mode == Mode.Install) && Unavailable(x) != null).ToList();
             if (available.Count == 0)
             {
                 Note(skipped.Count > 0 ? "None of the copies the installer found fit this task. Add another folder or go back."
@@ -806,7 +818,7 @@ namespace KeroseneSetup
                 foreach (var item in skipped)
                 {
                     var s = new StackPanel { Opacity = 0.8 };
-                    s.Children.Add(Strong(item.Name + "  " + item.Version, 14, K.Muted));
+                    s.Children.Add(Strong(item.Installed ? item.Name + "  " + item.Version : item.Name, 14, K.Muted));
                     s.Children.Add(Small(Unavailable(item), K.Faint));
                     Add(s, 0, 8);
                 }
@@ -1285,7 +1297,7 @@ namespace KeroseneSetup
                 return "Add to Kerosene";
             if (mode != Mode.Install || plan == null)
                 return mode.ToString();
-            var kinds = plan.Targets.Select(t => !t.Installed || !Release.Valid(t.Version) ? "Install"
+            var kinds = plan.Targets.Select(t => !t.Installed || t.Elsewhere || !Release.Valid(t.Version) ? "Install"
                                                  : Release.Compare(t.Version, source.Tag) == 0 ? "Repair"
                                                                                                : "Update")
                             .Distinct().ToList();
@@ -1310,7 +1322,7 @@ namespace KeroseneSetup
                 Put(g, Strong(t.Name, 15));
                 string what = mode == Mode.Addons   ? "Keep " + t.Version
                               : mode == Mode.Remove ? "Remove " + t.Version
-                              : !t.Installed        ? "Install " + source.Tag
+                              : !t.Installed || t.Elsewhere ? "Install " + source.Tag
                               : Release.Valid(t.Version) && Release.Compare(t.Version, source.Tag) == 0
                                                     ? "Repair " + t.Version
                                                     : "Update " + t.Version + " to " + source.Tag;
@@ -1565,11 +1577,11 @@ namespace KeroseneSetup
                     b.Margin = new Thickness(0, 0, 6, 0);
                     pad.Children.Add(b);
                 };
-                words("On a controller, hold");
+                words("On a controller, press");
                 pad.Children.Add(Keycap("RB"));
-                words("and press");
+                words("and");
                 pad.Children.Add(Keycap("D-pad left"));
-                words("(Xbox), or");
+                words("together (Xbox), or");
                 pad.Children.Add(Keycap("R1"));
                 words("and");
                 pad.Children.Add(Keycap("Left"));

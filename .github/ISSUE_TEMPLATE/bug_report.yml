@@ -7,7 +7,7 @@ body:
     attributes:
       label: Installer version and emulator
       description: The version is at the top of Help (**?**).
-      placeholder: e.g., 1.0.0, installing on Vodka
+      placeholder: e.g., 1.5.0, installing on Vodka
     validations:
       required: true
   - type: textarea

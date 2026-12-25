@@ -145,7 +145,7 @@ buttons sit 8 px apart.
    - Browse kerosene.gg's signed list, verified with Ed25519 against the key built into Kerosene.
    - Install, update and remove items under the game's rules, and write the game's own `installed.json` records.
    - The installer only contacts kerosene.gg when the player opens the Workshop.
-7. **The latest Kerosene**, looked up on GitHub while the emulators are, and never waited for longer than a few seconds after them. Kerosene 0.14.5-alpha is bundled for when there's no answer (checksums verified against the release and GitHub's asset digests).
+7. **The latest Kerosene**, looked up on GitHub while the emulators are, and never waited for longer than a few seconds after them. Kerosene 0.15.0-alpha is bundled for when there's no answer (checksums verified against the release and GitHub's asset digests).
 8. **The Americas Launcher's emulators.** Found from its settings, its release notes on disk and its usual folders, read only. Where it has two of one emulator, the page says which one it starts.
 9. **Application manifest.** asInvoker, Per-Monitor V2 DPI, Windows 10/11, long paths.
 10. **The HTML preview** follows the same design and gains the theme flow.
@@ -186,7 +186,7 @@ The old first page listed the emulators as a table you couldn't click, under two
 
 - **Every row opens.** The whole row is one button that opens the emulator's page. Nothing on the page looks clickable unless it is.
 - **Each row carries the one step it needs**, as its own button: Install, Update, or Repair (the preview's damaged copy). A current copy has no button, only the arrow. The footer's primary button is the step most people came for: Update (or Update all), Install Kerosene, or Browse the Workshop when everything is current.
-- **Status in words and a glyph**, never colour alone: "Update available: 0.13.1-alpha to 0.14.5-alpha", "Up to date, 0.14.5-alpha", "No Kerosene yet".
+- **Status in words and a glyph**, never colour alone: "Update available: 0.13.1-alpha to 0.15.0-alpha", "Up to date, 0.15.0-alpha", "No Kerosene yet".
 - **Rows that need something come first**, then current copies, then emulators without Kerosene.
 - **Things that aren't about one emulator** sit in a small command bar above the list, each with an icon and a word: Browse the Workshop, Add a folder…, Search again, Check for updates. This replaces the Manage page.
 - **An emulator's page** shows its mods folder (trimmed in the middle, full path in the tooltip, Open in Explorer), the launcher that manages it if there is one, its Kerosene version, the key that opens the menu, and what came from the Workshop. Below that, every task for it, with the one it needs marked. Starting a task here skips choosing emulators.

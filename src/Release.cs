@@ -12,7 +12,9 @@ namespace KeroseneSetup
 {
     sealed class Release
     {
-        public const string Bundled = "0.14.5-alpha";
+        // The first release that knows Nerr 7, DarlingLucia and Tequila, and the keys of VIctory - Bogdy.
+        public const string NewLaunchers = "0.15.0-alpha";
+        public const string Bundled = "0.15.0-alpha";
         public const string Project = "https://github.com/ACDevkit/Kerosene/releases";
         public readonly string Tag;
         readonly Dictionary<string, string> hashes = new Dictionary<string, string>();
@@ -47,8 +49,8 @@ namespace KeroseneSetup
         public Release()
         {
             Tag = Bundled;
-            hashes.Add("larp", "499cdbd3e5a0d3d32eba5689a3531c4bdc996dbf641d42320f0de3c4d23463ea");
-            hashes.Add("victory-darner", "ce689909c35354b866cee9a7a6c0a6d971aae7e514cb49cc9e73d9bf37ecb961");
+            hashes.Add("larp", "480609eb6048bfa68319c38ed4b0310e8ff0346d68ae27d82520bc67fb3f90bc");
+            hashes.Add("victory-darner", "81c969857d45c5081376b77d2fdc1965701e415bd3a9864126dd71951efe7224");
         }
 
         public static byte[] Resource(string name)
@@ -122,7 +124,7 @@ namespace KeroseneSetup
             return new Release(meta);
         }
 
-        Release(Meta meta)
+        internal Release(Meta meta)
         {
             Tag = meta.tag_name.Substring(1);
             var manifest = Files.Utf8.GetString(Fetch(Url("SHA256SUMS.txt"), 32768));

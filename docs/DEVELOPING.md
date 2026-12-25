@@ -21,6 +21,7 @@ If the build can't write `Kerosene-Installer.exe`, close the installer you have 
 | `src/` | The Windows app: C# 5 and WPF, without XAML files or packages |
 | `src/Discovery.cs` | Finds emulators and says what each one is |
 | `src/Plan.cs`, `src/Files.cs` | What a task changes, then backups, writing and rollback |
+| `src/PlanLaunchers.cs`, `src/Launchers.cs` | What Nerr 7, SHADDER, DarlingLucia and Darner need besides the files, and the edits to their settings |
 | `src/Release.cs`, `src/ViceHook.cs`, `src/SelfUpdate.cs` | Releases of Kerosene, ViceHook and the installer itself |
 | `src/Workshop.cs`, `src/Items.cs`, `src/Addons.cs` | The Workshop, and your own addons and themes |
 | `src/Desktop.cs` | The Start menu and Installed apps entries |
@@ -40,6 +41,7 @@ These use the network or your PC, and are run by hand:
 
 | Command | What it does |
 | --- | --- |
+| `dist\InstallerTests.exe --launchers nerr lucia` | Only the checks of those launchers: `nerr`, `shadder`, `lucia`, `bogdy`, `forks`, `darner`, `closing`, `themes`, or all without a name |
 | `dist\InstallerTests.exe --detect` | Lists the emulators on this PC. Read only. |
 | `dist\InstallerTests.exe --release-check` | Fetches and checks the latest Kerosene |
 | `dist\InstallerTests.exe --vicehook-check` | Fetches the latest ViceHook and compares each emulator's. Read only. |

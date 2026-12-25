@@ -15,10 +15,10 @@ if (!(Test-Path -LiteralPath "$root\node_modules\sharp")) { throw 'Run "npm ci" 
 New-Item -ItemType Directory -Force -Path $packages | Out-Null
 
 # The Kerosene release that's built in, for installing offline. The same version and hashes are in src\Release.cs.
-$kerosene = '0.14.5-alpha'
+$kerosene = '0.15.0-alpha'
 $digests = @{
-    'larp'='499cdbd3e5a0d3d32eba5689a3531c4bdc996dbf641d42320f0de3c4d23463ea'
-    'victory-darner'='ce689909c35354b866cee9a7a6c0a6d971aae7e514cb49cc9e73d9bf37ecb961'
+    'larp'='480609eb6048bfa68319c38ed4b0310e8ff0346d68ae27d82520bc67fb3f90bc'
+    'victory-darner'='81c969857d45c5081376b77d2fdc1965701e415bd3a9864126dd71951efe7224'
 }
 $embedded = @()
 foreach ($family in $digests.Keys) {
@@ -73,12 +73,16 @@ function Invoke-Together([hashtable[]]$jobs) {
 $exe = "$dist\Kerosene-Installer.exe"
 $builds = @(@{ Name = 'build'; File = $compiler; Arguments = "/noconfig /target:winexe /main:KeroseneSetup.Program `"/out:$exe`" `"@$dist\build.rsp`"" })
 if ($Test) {
-    $builds += @{ Name = 'build-tests'; File = $compiler; Arguments = "/noconfig /target:exe /main:KeroseneSetup.Tests `"/out:$dist\InstallerTests.exe`" `"$root\tests\Tests.cs`" `"@$dist\build.rsp`"" }
+    $builds += @{ Name = 'build-tests'; File = $compiler; Arguments = "/noconfig /target:exe /main:KeroseneSetup.Tests `"/out:$dist\InstallerTests.exe`" `"$root\tests\Tests.cs`" `"$root\tests\Launchers.cs`" `"@$dist\build.rsp`"" }
     $builds += @{ Name = 'build-stub'; File = $compiler; Arguments = "/nologo /target:winexe `"/out:$dist\TestStub.exe`" `"$root\tests\Stub.cs`"" }
 }
 Invoke-Together $builds
 if ($Test) {
-    Invoke-Together @(@{ Name = 'tests'; File = "$dist\InstallerTests.exe"; Arguments = '--all' },
-                      @{ Name = 'preview'; File = 'node'; Arguments = "`"$root\preview\check.cjs`"" })
+    $checks = @(@{ Name = 'tests'; File = "$dist\InstallerTests.exe"; Arguments = '--main' },
+                @{ Name = 'preview'; File = 'node'; Arguments = "`"$root\preview\check.cjs`"" })
+    foreach ($part in 'nerr', 'lucia themes', 'darner', 'forks', 'shadder bogdy closing') {
+        $checks += @{ Name = "tests-$($part -replace ' ', '-')"; File = "$dist\InstallerTests.exe"; Arguments = "--launchers $part" }
+    }
+    Invoke-Together $checks
 }
 Get-FileHash -LiteralPath $exe -Algorithm SHA256 | ForEach-Object { $_.Hash.ToLowerInvariant() + '  Kerosene-Installer.exe' }

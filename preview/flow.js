@@ -34,13 +34,13 @@ function controls() {
       'Open the menu',
       '<p class="lead">Start the game as usual, then use your emulator’s shortcut in story mode.</p><div class="lines">' +
           [
-            'LARP, VODKA and most forks', 'Nerr', 'Darner', 'VIctory, foxhound, Ocean Drive', 'VIctory - Bogdy',
+            'LARP, VODKA and most forks', 'Nerr', 'Nerr 7', 'Darner', 'VIctory, foxhound, Ocean Drive', 'DarlingLucia',
             'Xbox controller', 'PlayStation controller'
           ]
               .map(
                   (s, i) => line(
-                      s, '<span class="key">' + ['F4', 'F5', 'F6', 'F7', 'F2', 'RB + ←', 'R1 + ←'][i] + '</span>',
-                      i < 5 ? 'pc' : 'pad', 'muted'))
+                      s, '<span class="key">' + ['F4', 'F5', 'F11', 'F6', 'F7', 'F9', 'RB + ←', 'R1 + ←'][i] + '</span>',
+                      i < 6 ? 'pc' : 'pad', 'muted'))
               .join('') +
           '</div>',
       btn('dismiss', 'Done', 'primary'))
@@ -82,6 +82,8 @@ function pick() {
 }
 function describe(t) {
   const sub = t.n === 'VIctory - Bogdy'        ? 'mods' :
+      t.n === 'Nerr 7'                         ? 'runtime\\kerosene' :
+      t.n === 'DarlingLucia'                   ? 'Data\\Mods' :
       pack(t.n) === 'VIctory / Darner'         ? 'Configured mods folder' :
       t.n === 'MiniXS'                         ? '%LOCALAPPDATA%\\larp\\mods' :
       t.n === 'SHADDER'                        ? 'engine\\mods' :
@@ -100,9 +102,9 @@ function describe(t) {
     return
   }
   const rm = action === 'remove';
-  const loader = ['VODKA', 'VODKA-RDNA'].includes(t.n) ? 'Beside ' + t.n + '’s executable' :
+  const loader = ['VODKA', 'VODKA-RDNA', 'Vodka Continued', 'Tequila'].includes(t.n) ? 'Beside ' + t.n + '’s executable' :
       t.n === 'Nerr'                                   ? 'Runtime folder' :
-      pack(t.n) === 'LARP' && !['MiniXS', 'SHADDER', 'LARP-More-Better'].includes(t.n) ? 'bin folder' :
+      pack(t.n) === 'LARP' && !['MiniXS', 'SHADDER', 'LARP-More-Better', 'Nerr 7'].includes(t.n) ? 'bin folder' :
                                                                                          'No separate loader';
   modal(
       t.n + ': ' + op(t).toLowerCase(),
