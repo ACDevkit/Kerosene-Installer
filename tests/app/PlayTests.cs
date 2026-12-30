@@ -10,7 +10,7 @@ using System.Web.Script.Serialization;
 namespace KeroseneSetup
 {
     // Play, with small programs in a throwaway folder that do what the real ones do from outside: the launcher prepares and
-    // then runs the game, and the game has a "window" after a moment. They end by themselves and show nothing.
+    // then runs the game, and the game has a "window" once it was seen without one, so a slow PC can't miss that. They end by themselves and show nothing.
     static partial class BridgeTests
     {
         const string StandIn = @"
@@ -35,7 +35,9 @@ class create_desktop_shortcut
             return 0;
         }
         if (a[0] != ""run"") { Thread.Sleep(500); return 0; }
-        Thread.Sleep(300); File.WriteAllText(at + ""window-"" + Process.GetCurrentProcess().Id, """"); Thread.Sleep(1700);
+        string seen = Environment.GetEnvironmentVariable(""KI_SEEN"");
+        Thread.Sleep(300); for (int i = 0; i < 40 && seen != null && !File.Exists(seen); i++) Thread.Sleep(50);
+        File.WriteAllText(at + ""window-"" + Process.GetCurrentProcess().Id, """"); Thread.Sleep(1700);
         return 0;
     }
     static void Run(string exe, string how) { using (var p = Process.Start(new ProcessStartInfo(exe, how) { UseShellExecute = false })) p.WaitForExit(); }
@@ -79,9 +81,15 @@ exit $p.ExitCode
 
             var news = new List<Dictionary<string, object>>();
             var json = new JavaScriptSerializer();
+            string seen = pc.Put("seen.txt", "");
+            File.Delete(seen);
+            Environment.SetEnvironmentVariable("KI_SEEN", seen);
             pc.Bridge.Playing = s =>
             {
-                lock (news) news.Add((Dictionary<string, object>)json.DeserializeObject(json.Serialize(s)));
+                var said = (Dictionary<string, object>)json.DeserializeObject(json.Serialize(s));
+                if ((string)said["stage"] == "preparing")
+                    File.WriteAllText(seen, "");
+                lock (news) news.Add(said);
             };
             Func<string, string> until = last =>
             {
@@ -97,6 +105,7 @@ exit $p.ExitCode
             Func<int, string, string> play = (id, more) =>
             {
                 lock (news) news.Clear();
+                File.Delete(seen);
                 return pc.Refused("play", "{\"target\":" + id + more + "}");
             };
 
@@ -110,7 +119,7 @@ exit $p.ExitCode
             Is(how == "preparing playing ended", "it's noticed when the game closes: " + how);
             Is(File.ReadAllText(Path.Combine(v, "vodka-launcher.args")) == "--play", "the launcher is asked the way its own shortcut asks");
             var time = (Dictionary<string, object>)news.Last()["played"];
-            Is((int)time["last"] >= 1 && (int)time["last"] <= 4 && (int)time["total"] == (int)time["last"], "the time played is counted: " + time["last"]);
+            Is((int)time["last"] >= 1 && (int)time["last"] <= 10 && (int)time["total"] == (int)time["last"], "the time played is counted: " + time["last"]);
             Is(pc.Ask("game") == null, "no game runs now");
 
             // Its launcher has nothing to start, or closes again.

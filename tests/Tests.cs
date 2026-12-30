@@ -1079,6 +1079,8 @@ namespace KeroseneSetup
         [STAThread]
         public static int Main(string[] args)
         {
+            // No game is open, whatever runs on this PC: tests\app starts a made-up vodka.exe at the same time.
+            Target.Running = name => false;
             try
             {
                 if (args.SequenceEqual(new[] { "--release-check" }))
