@@ -12,11 +12,12 @@ function build(){
  fs.writeFileSync(file,read(mine,'index.html').replace('/*APP*/',()=>read(ui,'app.css')).replace('/*SHELL*/',()=>JSON.stringify(shell).replace(/</g,'\\u003c')))}
 
 async function check(){
+ const slow=!!process.env.CI;  // as in check.cjs
  let passed=0,bad=0;const is=(ok,what,x)=>{ok?passed++:bad++;if(!ok)console.log('FAIL',what,x===undefined?'':JSON.stringify(x))};
- const {chromium}=require('playwright'),fits=require('./fits.cjs'),at=require('url').pathToFileURL(out).href+'/',b=await chromium.launch({channel:'msedge',headless:true});
+ const {chromium}=require('playwright'),fits=require('./fits.cjs'),at=require('url').pathToFileURL(out).href+'/',b=await chromium.launch({channel:'msedge',headless:true,args:slow?['--disable-gpu']:[]});
  const STATES=new Function(read(mine,'states.js')+';return STATES')(),pic=n=>path.join(out,'pictures',n+'.png');
  is(new Set(STATES.map(x=>x.id)).size===STATES.length,'every state has its own name');
- const fresh=async(w,h)=>{const p=await(await b.newContext({viewport:{width:w,height:h}})).newPage();p.setDefaultTimeout(15000);return p};
+ const fresh=async(w,h)=>{const p=await(await b.newContext({viewport:{width:w,height:h}})).newPage();p.setDefaultTimeout(slow?60000:15000);return p};
  const left=STATES.slice(),work=async()=>{for(let x;x=left.shift();){const p=await fresh(1104,712);p.on('pageerror',e=>is(false,x.id+' page error',e.message));
   try{await p.goto(at+'app.html'+(x.q?'?'+x.q:'')+'#'+encodeURIComponent(x.id+'|fire='+(x.keep&&x.keep.fire||2)));await p.waitForFunction(()=>document.documentElement.dataset.staged);
    const r=await p.evaluate(()=>[document.documentElement.dataset.staged,[...(dlg.open?[dlg]:[view,$('#bar')]),$('#toast')].map(e=>e.innerText).join(' ').replace(/\s+/g,' ')]);
@@ -35,7 +36,7 @@ async function check(){
   await p.addStyleTag({content:'.g-bar{position:sticky!important}'});await p.locator('.g-shots').first().scrollIntoViewIfNeeded();await p.waitForTimeout(2500);await p.screenshot({path:pic('gallery-screens')});const n=await p.locator('.g-pic iframe').count();is(n>2&&n<40,'only the screens near the window run',n);
   await p.locator('.g-shot').nth(2).click();await p.waitForTimeout(1500);is(await p.locator('.g-stage iframe').count()===1,'a screen opens');await p.screenshot({path:pic('gallery-open')});await p.click('#g-next');is(await p.textContent('#g-title')==='Home: The chosen one has no Kerosene','Next goes to the next one',await p.textContent('#g-title'));await p.click('#g-close');is(await p.locator('.g-stage iframe').count()===0,'and closes');
   await p.selectOption('#g-size','420x760');await p.waitForTimeout(1500);await p.screenshot({path:pic('gallery-narrow')});await p.setViewportSize({width:400,height:800});await p.waitForTimeout(300);is(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'the gallery fits a small window',await p.evaluate(()=>document.documentElement.scrollWidth))};
- await Promise.all([page().catch(e=>is(false,'the gallery',e.message.split('\n')[0])),...Array.from({length:6},work)]);await b.close();console.log((bad?bad+' failed, ':'')+'Passed '+passed+' gallery checks, '+STATES.length+' states');process.exit(bad?1:0)}
+ await Promise.all([page().catch(e=>is(false,'the gallery',e.message.split('\n')[0])),...Array.from({length:slow?3:6},work)]);await b.close();console.log((bad?bad+' failed, ':'')+'Passed '+passed+' gallery checks, '+STATES.length+' states');process.exit(bad?1:0)}
 
 build();
 if(process.argv.includes('--check'))check();

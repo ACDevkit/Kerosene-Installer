@@ -11,7 +11,7 @@ const stateOf=k=>{const x=stateMore.find(m=>m.startsWith(k+'='));return x?+x.sli
   Element.prototype.scrollIntoView=HTMLElement.prototype.focus=function(){}}
 }
 const nap=ms=>new Promise(r=>setTimeout(r,ms));
-const till=async f=>{for(let i=0;i<400;i++){if(f())return;await nap(20)}throw new Error('waited too long for '+f)};
+const till=async f=>{for(let i=0;i<1500;i++){if(f())return;await nap(20)}throw new Error('waited too long for '+f)};
 const planned=()=>till(()=>S.task&&S.task.plan&&S.task.plan!=='busy');
 const shelf=async i=>{go('mods');await till(()=>S.catalog);S.tab=i||0;draw()};
 const pointed=async()=>{go('saves');await till(()=>S.saves);await nap(150)};

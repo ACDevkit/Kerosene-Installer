@@ -7,15 +7,17 @@ const TYPE={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/jav
 const CSP="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'";
 const server=http.createServer((q,r)=>{let n=path.basename(q.url.split('?')[0])||'index.html';const f=[path.join(root,'ui',n),path.join(root,'fonts',n),path.join(root,'art',n)].find(x=>fs.existsSync(x));
  if(!f){r.writeHead(404);r.end();return}r.writeHead(200,{'Content-Type':TYPE[path.extname(f)]||'text/plain','Content-Security-Policy':CSP});fs.createReadStream(f).pipe(r)});
+// GitHub's machine has few cores and no graphics card: fewer pages at once there, and more time for each.
+const slow=!!process.env.CI;
 let passed=0,bad=0;const is=(ok,what,x)=>{ok?passed++:bad++;if(!ok)console.log('FAIL',what,x===undefined?'':JSON.stringify(x))};
 (async()=>{
  const serve=process.argv.includes('--serve');await new Promise(r=>server.listen(serve?8620:0,'127.0.0.1',r));const at='http://127.0.0.1:'+server.address().port+'/';
  if(serve){console.log(at+'?many');return}
- const {chromium}=require('playwright');fs.mkdirSync(out,{recursive:true});const b=await chromium.launch({channel:'msedge',headless:true});
+ const {chromium}=require('playwright');fs.mkdirSync(out,{recursive:true});const b=await chromium.launch({channel:'msedge',headless:true,args:slow?['--disable-gpu']:[]});
  // A few at a time: with every page at once, some draw too slowly to be measured.
- let free=14;const queue=[],turn=async()=>{if(free)free--;else await new Promise(r=>queue.push(r))},done=()=>{const n=queue.shift();n?n():free++};
+ let free=slow?3:14;const queue=[],turn=async()=>{if(free)free--;else await new Promise(r=>queue.push(r))},done=()=>{const n=queue.shift();n?n():free++};
  const open=async(q,f,o={})=>{await turn();try{await visit(q,f,o)}finally{done()}};
- const visit=async(q,f,o)=>{const c=await b.newContext({viewport:{width:o.w||1104,height:o.h||712},reducedMotion:o.still?'reduce':'no-preference',forcedColors:o.forced?'active':'none'}),p=await c.newPage();p.setDefaultTimeout(8000);
+ const visit=async(q,f,o)=>{const c=await b.newContext({viewport:{width:o.w||1104,height:o.h||712},reducedMotion:o.still?'reduce':'no-preference',forcedColors:o.forced?'active':'none'}),p=await c.newPage();p.setDefaultTimeout(slow?40000:8000);
   p.on('pageerror',e=>is(false,q+' page error',e.message));p.on('console',m=>{if(m.type()==='error'&&!/favicon/.test(m.location().url))is(false,q+' console',m.text())});p.on('dialog',d=>{is(false,q+' a name ran as a script');d.dismiss()});
   if(o.keep)await c.addInitScript(k=>{localStorage.kerosene=JSON.stringify(k)},o.keep);
   await p.goto(at+q);await p.waitForFunction(()=>S.scan==='done'&&!S.checking&&(!S.seeking||location.search.includes('wait2'))).catch(()=>is(false,q+' opens'));
@@ -27,7 +29,7 @@ let passed=0,bad=0;const is=(ok,what,x)=>{ok?passed++:bad++;if(!ok)console.log('
   try{await f(t)}catch(e){is(false,q+' '+(o.name||'')+' '+((e.stack.match(/check\.cjs:\d+:\d+/g)||[]).join(' ')),e.message.split('\n')[0]);await t.pic('failed').catch(()=>{})}await c.close()};
  const pages=['home','news','play','emus','emu:0','emu:3','mods','item:stunt','saves','set','set:1','set:2','licences','log'];
  const tour=(name,o,q='?many')=>open(q,async t=>{for(const g of pages){await t.go(g);await t.fits(g);if(name)await t.pic(name+'-'+g.replace(':',''))}},{...o,name});
- const until=(t,s)=>t.p.waitForFunction(x=>S.task&&S.task.stage===x,s,{timeout:9000});
+ const until=(t,s)=>t.p.waitForFunction(x=>S.task&&S.task.stage===x,s,{timeout:slow?45000:9000});
  await Promise.all([
   tour('normal',{}),tour('small',{w:720,h:520}),tour('middle',{w:970,h:690}),tour('narrow',{w:420,h:760}),tour('big',{keep:{size:2}}),tour('large',{keep:{size:1}}),tour('',{keep:{size:1}},'?many&crowd'),tour('',{w:970,h:690,keep:{size:1}}),
   ...[[1104,712,0],[1104,712,1],[1428,770,1],[1000,560,0]].map(([w,h,size])=>open('?many&crowd',async t=>{for(const g of ['home','play']){await t.go(g);const x=await t.p.evaluate(()=>view.scrollHeight-view.clientHeight);is(x<=0,`${g} shows everything at ${w}x${h}, size ${size}`,x)}},{w,h,keep:{size}})),

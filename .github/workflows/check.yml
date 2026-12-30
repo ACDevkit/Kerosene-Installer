@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
+  app:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -29,23 +29,43 @@ jobs:
       - name: Build and check
         shell: powershell
         run: .\Build.ps1 -Test
-      - name: Check every page
-        run: node tests/ui/check.cjs
-      - name: Check every state in the gallery
-        run: node tests/ui/gallery.cjs --check
-      - name: Keep the pages it rendered
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: pages
-          path: |
-            dist/ui/*.png
-            dist/gallery/pictures/*.png
-          if-no-files-found: ignore
-          retention-days: 14
       - name: Keep the unsigned build
         uses: actions/upload-artifact@v7
         with:
           name: Kerosene-Installer-unsigned
           path: dist/Kerosene-Installer.exe
+          retention-days: 14
+
+  # Every page, and every state in the gallery, side by side.
+  pages:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: pages
+            run: node tests/ui/check.cjs
+            pictures: dist/ui/*.png
+          - name: gallery
+            run: node tests/ui/gallery.cjs --check
+            pictures: dist/gallery/pictures/*.png
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Check
+        run: ${{ matrix.run }}
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ matrix.pictures }}
+          if-no-files-found: ignore
           retention-days: 14
