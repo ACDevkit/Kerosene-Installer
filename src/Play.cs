@@ -56,10 +56,10 @@ namespace KeroseneSetup
             return p;
         }
 
-        // PowerShell's own report is long. Only what the start file itself says.
+        // PowerShell's own report is long. Only what the start file itself says. It breaks long lines, also right after "At".
         public static string Why(string says)
         {
-            string text = Regex.Split(says, @"\r?\n(?:At |In )[A-Za-z]:\\|\r?\n\s*\+ ")[0];
+            string text = Regex.Split(says, @"\r?\n(?:At|In)\s+[A-Za-z]:\\|\r?\n\s*\+ ")[0];
             text = Regex.Replace(text, @"\s*\r?\n\s*", " ").Trim();
             return text.Length > 400 ? text.Substring(0, 400) + "…" : text;
         }
