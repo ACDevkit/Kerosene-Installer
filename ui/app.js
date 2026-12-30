@@ -65,6 +65,8 @@ function wear(i,k){const e=cur(),m=e.items[i],l=m&&m.looks[k];if(!l)return;
  const f=view.querySelector('[data-do="wear"]');if(f&&!view.contains(document.activeElement))f.focus({preventScroll:true})}
 // Asked each time the page opens, as vicerpf can be used without this app too.
 const gamemods=()=>{const e=cur();if(e&&e.state!=='no')ask('gamemods',{target:e.id}).then(x=>x,x=>({works:true,here:true,used:true,game:true,mods:[],conflicts:[],trouble:x.message})).then(x=>{if(!cur()||cur().uid!==e.uid)return;S.rpf={uid:e.uid,...x};if(route.p==='mods'&&S.tab===0)draw()})};
+// Where the game is, for an emulator that doesn't say.
+const gamefolder=then=>{const e=cur();ask('gamefolder',{target:e.id}).then(x=>{if(!x||!cur()||cur().uid!==e.uid)return;S.rpf={uid:e.uid,...x};draw();then?then():toast('The app remembers where your game is')},failed)};
 const getrpf=then=>{const e=cur();if(S.getting)return;S.getting=true;draw();toast('Getting vicerpf from GitHub');ask('gameget',{target:e.id}).then(x=>{S.getting=false;S.rpf={uid:e.uid,...x};draw();then?then():toast('vicerpf is ready')},x=>{S.getting=false;draw();failed(x)})};
 // One goes in at a time, with a review of its own. What's missing for it is said first.
 function gameadd(m){const e=cur(),t=S.task;
@@ -72,7 +74,8 @@ function gameadd(m){const e=cur(),t=S.task;
  ask('gamemods',{target:e.id}).then(g=>{if(!cur()||cur().uid!==e.uid)return;S.rpf={uid:e.uid,...g};const go=()=>{if(route.p==='task')back();start('gameadd',[S.cur],{mod:m})};
   if(!g.works)box('Not on '+e.name+' yet',m.name+' is a game mod. So far the app adds them on LarpCity, VODKA, the VIctory builds, and a LARP that’s new enough to load mods.',[['Close']]);
   else if(!kero(e))box('Kerosene comes first','Install Kerosene on '+e.name+', then add '+m.name+' again.',[['Close'],['Install Kerosene',()=>DO.install(S.cur),1]]);
-  else if(!g.here)box('Game mods use vicerpf','To add '+m.name+', the app needs vicerpf. It’s a free program of its own that builds mods into the game’s archives.\n\nThe app downloads it from github.com/0x000NULL/vicerpf, checks it, and only runs it for your game mods.',[['Not now'],['Get vicerpf',()=>getrpf(go),1]]);
+  else if(!g.here)box('Game mods use vicerpf','To add '+m.name+', the app needs vicerpf. It’s a free program of its own that builds mods into the game’s archives.\n\nThe app downloads it from github.com/0x000NULL/vicerpf, checks it, and only runs it for your game mods.',[['Not now'],['Get vicerpf',()=>getrpf(()=>gameadd(m)),1]]);
+  else if(!g.game)box('Where is your game?','To add '+m.name+', the app needs the game’s own files. Choose the folder with game_scarlett_master.exe in it.',[['Not now'],['Choose folder',()=>gamefolder(go),1]]);
   else go()},failed)}
 const points=()=>ask('saves').then(x=>x,x=>x).then(x=>{if(!S.saving){S.saves=x;if(route.p==='saves')draw()}});
 // One at a time: the buttons are off until it's done.
@@ -200,7 +203,7 @@ const DO={
  modupdate(){const l=[...S.picked].map(i=>fresher(cur(),cur().items[i])).filter(Boolean);if(!l.length){toast('The selected mods are up to date');return}l.forEach(x=>S.cart.set(x.id,x));S.picked.clear();draw()},
  modremove(){const l=[...S.picked].map(i=>cur().items[i]);S.picked.clear();start('drop',[S.cur],{drop:l.filter(m=>m.ws).map(m=>m.ws),mine:l.filter(m=>!m.ws).map(m=>m.type==='theme'?'theme:'+m.looks[0].key:'addon:'+m.file),going:l.map(m=>({name:m.name,type:m.type,own:!m.ws}))})},
  modbin(i){S.picked=new Set([+i]);DO.modremove()},
- gamelook(){gamemods()},gameget(){getrpf()},gamebuild(){start('gamerebuild',[S.cur],{mod:{name:''}})},
+ gamelook(){gamemods()},gameget(){getrpf()},gamefolder(){gamefolder()},gamebuild(){start('gamerebuild',[S.cur],{mod:{name:''}})},
  gameturn(i){const m=S.rpf.mods[i];start(m.off?'gameon':'gameoff',[S.cur],{mod:m})},gamebin(i){start('gameremove',[S.cur],{mod:S.rpf.mods[i]})},
  itemremove(id){const m=cur().items.find(x=>x.ws===id);start('drop',[S.cur],{drop:[id],mine:[],going:[{name:m.name,type:m.type,own:false}]})},
  openitem(id){ask('open',{link:'item',id}).catch(failed)},copylog(){ask('copylog').then(()=>toast('The log is copied'),failed)},

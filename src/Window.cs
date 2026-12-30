@@ -439,6 +439,11 @@ namespace KeroseneSetup
                     string program = Program();
                     data = program == null ? null : await Task.Run(() => bridge.Choose(m, program));
                 }
+                else if ((string)ask == "gamefolder")
+                {
+                    string folder = Picker.Folder(Handle, "Choose the folder your game is in", "Choose folder");
+                    data = folder == null ? null : await Task.Run(() => bridge.ChooseGame(m, folder));
+                }
                 else if ((string)ask == "own" || (string)ask == "ownfiles" || (string)ask == "ownfolder")
                 {
                     var paths = brought ?? ((string)ask == "ownfiles" ? OwnFiles() : new[] { Picker.Folder(Handle, "Choose the folder of an addon, a theme or a game mod", "Choose folder") }.Where(p => p != null).ToList());

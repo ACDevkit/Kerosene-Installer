@@ -164,7 +164,7 @@ These change the game itself, like its textures, sounds or map. They're ZIPs or 
 - **Add one** by dropping it on the window, or with **Add a game mod**. They go in one at a time, each with its own review. [Adding game mods](GAME-MODS.md) goes through it step by step.
 - **vicerpf does the work.** It's a separate free program. The app asks before it downloads it from GitHub the first time. After that, adding a mod, switching one on and rebuilding get the newest one first, and the review says so. Each download is checked against the release's checksums. It's kept in `%LOCALAPPDATA%\Kerosene\Setup\vicerpf`.
 - **The game's own files never change.** vicerpf builds changed copies of the game's archives in the emulator's mods folder, and its mod loader, `vicerpf_mods.dll`, gives them to the game. Some archives are many gigabytes, so this can take a few minutes and needs the space.
-- **It needs to know where your game is.** The app reads that from the emulator's own settings, so set the game's folder there first.
+- **It needs to know where your game is.** The app reads that from the emulator's own settings. If it isn't set there, choose the folder on this page.
 - **Switch one off, or remove it.** Removing the last one takes the mod loader out too, unless you have files of your own for it in the `rpf` or `loose` folder.
 - **Rebuild them** after the game was updated. The page says when that's needed. If an old archive was open when its mod went, **Clean up** there deletes it.
 

@@ -445,6 +445,43 @@ namespace KeroseneSetup
                 Directory.Delete(Path.Combine(pc.At, "The Game"), true);
                 said = pc.Ask("gamemods", on);
                 Is(said["game"] == null && pc.Refused("review", ask("add", bring(first))).Contains("Set the game’s folder in VODKA"), "a game folder that isn't there is said");
+
+                // Then the player can choose it.
+                var it = new Dictionary<string, object> { { "target", Int32.Parse(id) } };
+                Func<string, string> choose = folder =>
+                {
+                    try
+                    {
+                        pc.Bridge.ChooseGame(it, folder);
+                        return null;
+                    }
+                    catch (InvalidDataException e)
+                    {
+                        return e.Message;
+                    }
+                };
+                string moved = Path.Combine(pc.At, "Moved Größe 日本");
+                why = choose(pc.At);
+                Is(why == "The game isn’t in that folder. Choose the one with game_scarlett_master.exe in it." && pc.Ask("gamemods", on)["game"] == null, "a folder without the game in it is refused: " + why);
+                pc.Put(@"Moved Größe 日本\game_scarlett_master.exe", "x");
+                Is(choose(moved) == null, "the right one is taken");
+                said = pc.Ask("gamemods", on);
+                Is((string)said["game"] == moved && (bool)said["chosen"], "and remembered");
+                look = add(first);
+                Is(lines(look["notes"]).Contains(moved), "the review names it");
+                works(look);
+                pc.Put(@"The Game\game_scarlett_master.exe", "x");
+                said = pc.Ask("gamemods", on);
+                Is((string)said["game"] == Path.Combine(pc.At, "The Game") && !(bool)said["chosen"], "the emulator's own setting comes first");
+                Directory.Delete(Path.Combine(pc.At, "The Game"), true);
+                Directory.Delete(moved, true);
+                Is(pc.Ask("gamemods", on)["game"] == null, "a chosen one that's gone is asked again");
+                File.WriteAllText(Path.Combine(own, "game-folders.txt"), "\t\n" + mods + "\t\"<|>\0\nx");
+                Is(pc.Ask("gamemods", on)["game"] == null, "so is a damaged one");
+                File.WriteAllBytes(Path.Combine(own, "game-folders.txt"), new byte[] { 0xB4, 9, 0xB4, 10 });
+                Is(pc.Ask("gamemods", on)["game"] == null, "also one that isn't UTF-8");
+                pc.Put(@"Moved Größe 日本\game_scarlett_master.exe", "x");
+                Is(choose(moved) == null && (string)pc.Ask("gamemods", on)["game"] == moved, "and choosing again mends it");
             }
         }
 

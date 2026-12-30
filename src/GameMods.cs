@@ -120,13 +120,16 @@ namespace KeroseneSetup
             return b.On != null && GameBuilds.Contains(b.Name) && Vicerpf.Works(b.On);
         }
 
-        // The game's folder, which vicerpf reads the original files from: the one the emulator is set to. Other builds only
-        // count when they all have the same one, as two can be two versions of the game.
+        // The game's folder, which vicerpf reads the original files from: the one the emulator is set to, or the one the player
+        // chose. Other builds only count when they all have the same one, as two can be two versions of the game.
         string GameFolder(Build b)
         {
             string own = GameAt(b);
             if (own != null)
                 return own;
+            string chosen = Chosen(b);
+            if (chosen != null)
+                return chosen;
             var others = known.Select(GameAt).Where(f => f != null).Distinct(Files.CI).ToList();
             return others.Count == 1 ? others[0] : null;
         }
@@ -169,7 +172,7 @@ namespace KeroseneSetup
             bool used = Vicerpf.Used(t);
             var list = here != null && used ? Rpf.List(t, game) : new GameMods();
             bool loader = File.Exists(Vicerpf.LoaderOf(t));
-            return new { works = true, here, used, game, mods = list.Mods.Select(x => new { name = x.Name, version = x.Version, off = x.Off }), conflicts = list.Conflicts, leftovers = list.Leftovers.Count,
+            return new { works = true, here, used, game, chosen = game != null && game == Chosen(b) && GameAt(b) == null, mods = list.Mods.Select(x => new { name = x.Name, version = x.Version, off = x.Off }), conflicts = list.Conflicts, leftovers = list.Leftovers.Count,
                          unfinished = list.Unfinished, outdated = list.Outdated, loader = list.Mods.Count == 0 || !list.Mods.Any(x => !x.Off) ? "" : !loader ? "gone" : Rpf.IsKept(Vicerpf.LoaderOf(t)) ? "" : "other" };
         }
 

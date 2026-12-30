@@ -66,6 +66,7 @@ These run only a part, or use the network or your PC:
 
 - `src/GameMods.cs` has what the page can ask for, the review and the commit. The mod loader goes in as a normal `Batch`, and vicerpf does the rest.
 - `src/Vicerpf.cs` has the download, the commands and what their answers mean. Nothing else in the app knows how vicerpf talks.
+- `src/GameFolder.cs` keeps the game's folder that a player chose, for an emulator that doesn't say it. It's in `vicerpf\game-folders.txt`, a line for each mods folder.
 - In `ui/`, look for `gamemods`, `gameadd` and `MODS.game`. [DESIGN.md](DESIGN.md#game-mods) says why it looks the way it does, and [GAME-MODS.md](GAME-MODS.md) has each message with what to do.
 
 ### How it's called
@@ -109,7 +110,7 @@ What the app relies on in vicerpf's releases, so look here first if a new one do
 
 ### Another emulator
 
-It has to load `.dll` files from its mods folder, and its settings have to say where the game is. Try the mod loader in the game first. Then add its name to `GameBuilds` in `src/GameMods.cs`, and to `Works` in `src/Vicerpf.cs`, where a build that only loads mods from some version on can be checked too. The names are also in the message in `GameMods.cs`, in `ui/app.js`, and in the [guide](GUIDE.md#game-mods).
+It has to load `.dll` files from its mods folder. If its settings don't say where the game is, the player is asked. Try the mod loader in the game first. Then add its name to `GameBuilds` in `src/GameMods.cs`, and to `Works` in `src/Vicerpf.cs`, where a build that only loads mods from some version on can be checked too. The names are also in the message in `GameMods.cs`, in `ui/app.js`, and in the [guide](GUIDE.md#game-mods).
 
 ## The gallery
 

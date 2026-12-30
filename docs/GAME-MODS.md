@@ -8,7 +8,7 @@ Game mods change the game itself, like its textures, sounds or map. The app adds
 
 - **An emulator that loads them:** LarpCity, VODKA, VIctory, VIctory-NVIDIA, Foxhound, Ocean Drive, or a LARP that's new enough to load mods. On the others there's no **Game mods** section.
 - **Kerosene on it.** Game mods don't use it, but the app only adds them where it's installed.
-- **The game's folder, set in the emulator.** vicerpf reads the game's archives from there. It never writes to them.
+- **The game's folder.** The app reads it from the emulator's settings, and asks you for it if it isn't there. vicerpf reads the game's archives from it, and never writes to them.
 - **A mod with a `vicerpf-mod.json` in it,** as a ZIP or a folder. The app can't add one without it.
 - **Free space** on the drive with the mods folder. Some of the game's archives are many gigabytes, and each one a mod changes is copied.
 
@@ -68,7 +68,8 @@ What isn't here comes from vicerpf itself, about that one mod. It says which fil
 | --- | --- |
 | There's no **Game mods** section | The app doesn't add them there yet, or Kerosene isn't on it. Choose another at the top right, or install Kerosene first. |
 | **The app needs vicerpf for these**, or **There are game mods on … already** | Press **Get vicerpf**. |
-| **The app doesn't know where your game is** | Set the game's folder in the emulator, then open the page again. |
+| **The app doesn't know where your game is** | Set the game's folder in the emulator. Or press **Choose folder** and pick the one with `game_scarlett_master.exe` in it. |
+| **You chose … as the game's folder** | Nothing, if it's the right one. **Choose another** changes it. As soon as the emulator's own settings have a folder, that one counts. |
 | **An earlier change isn't finished** | It was stopped halfway, and vicerpf couldn't put it back yet. Close the game and press **Try again**. |
 | **vicerpf took too long to list the game mods** | Close the game and try again. The app gives up after two minutes. |
 | **They were built for version … of the game** | The game was updated. Press **Rebuild them**, or the game gets old archives. |
@@ -83,6 +84,8 @@ What isn't here comes from vicerpf itself, about that one mod. It says which fil
 | **Game mods use vicerpf** | Press **Get vicerpf**. The mod's review opens after that. |
 | **Not on … yet** | The app only adds them where the mod loader is known to work or loads the same way. Choose another emulator. |
 | **Kerosene comes first** | Press **Install Kerosene**, then add the mod again. |
+| **Where is your game?** | Press **Choose folder** and pick the one with `game_scarlett_master.exe` in it. The mod's review opens after that. |
+| **The game isn't in that folder** | You picked another one. It has to be the folder that `game_scarlett_master.exe` is in, not one above it. |
 | **Game mods go in one at a time** | Finish or cancel the review that's open. Then add the next one. |
 | **This can't be added** | The app says why. A ZIP without a `vicerpf-mod.json` is read as an addon or a theme. If it's meant for the game itself, ask its author for a version for vicerpf. |
 | **That ZIP can't be read** | The download is damaged. Download it again. |
