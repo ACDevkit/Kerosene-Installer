@@ -41,7 +41,7 @@ const opt=k=>{const i=kept[k];return Number.isInteger(i)&&i>=0&&i<OPT[k][1].leng
 // Where the app is, and the way back from there: [page, how far down, what had the focus].
 let route={p:'home',a:''},trail=[];
 const S={scan:'busy',error:'',version:'',builtin:'',emus:[],cur:0,online:null,app:{},newApp:null,catalog:null,saves:null,replaced:null,kept:0,saving:false,flipping:false,reading:false,task:null,game:null,cart:new Map(),picked:new Set(),
- seeking:false,find:'',finde:'',more:new Set(),kind:'all',sort:'top',tab:0,checking:false,start:null,renewing:null,pad:'x',near:0,pulled:[]};
+ seeking:false,find:'',finde:'',more:new Set(),kind:'all',sort:'top',tab:0,checking:false,start:null,renewing:null,rpf:null,getting:false,pad:'x',near:0,pulled:[]};
 const short=v=>String(v||'').replace(/-alpha$/,'');
 const cur=()=>S.emus[S.cur]||null;
 // Whether version a is newer than b, the way the engine compares them.

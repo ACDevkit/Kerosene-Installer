@@ -441,7 +441,7 @@ namespace KeroseneSetup
                 }
                 else if ((string)ask == "own" || (string)ask == "ownfiles" || (string)ask == "ownfolder")
                 {
-                    var paths = brought ?? ((string)ask == "ownfiles" ? OwnFiles() : new[] { Picker.Folder(Handle, "Choose the folder of an addon or theme", "Choose folder") }.Where(p => p != null).ToList());
+                    var paths = brought ?? ((string)ask == "ownfiles" ? OwnFiles() : new[] { Picker.Folder(Handle, "Choose the folder of an addon, a theme or a game mod", "Choose folder") }.Where(p => p != null).ToList());
                     data = paths.Count == 0 ? null : await Task.Run(() => bridge.Bring(m, paths));
                 }
                 else if ((string)ask == "copylog")
@@ -473,7 +473,7 @@ namespace KeroseneSetup
 
         List<string> OwnFiles()
         {
-            using (var d = new OpenFileDialog { Title = "Choose addons or themes", Filter = "Addons and themes|*.zip;*.asi;*.ini", Multiselect = true, CheckFileExists = true, RestoreDirectory = true })
+            using (var d = new OpenFileDialog { Title = "Choose addons, themes or a game mod", Filter = "Addons, themes and game mods|*.zip;*.asi;*.ini", Multiselect = true, CheckFileExists = true, RestoreDirectory = true })
                 return d.ShowDialog(this) == DialogResult.OK ? d.FileNames.ToList() : new List<string>();
         }
 
@@ -500,7 +500,10 @@ namespace KeroseneSetup
         {
             base.OnFormClosing(e);
             if (!bridge.Busy)
+            {
+                bridge.LeaveReview();
                 return;
+            }
             e.Cancel = true;
             if (controller != null && e.CloseReason == CloseReason.UserClosing && !bridge.Renewing)
             {

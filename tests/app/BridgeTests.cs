@@ -18,6 +18,7 @@ namespace KeroseneSetup
         static readonly Encoding latin = Encoding.GetEncoding(28591);
         static readonly Dictionary<string, byte[]> served = new Dictionary<string, byte[]>(), hook = new Dictionary<string, byte[]>();
         static int passed;
+        [ThreadStatic] static bool running;  // whether the game runs, for the test that asks
         static readonly string Built = Release.Bundled.Split('-')[0];  // the Kerosene that's built in, without -alpha
 
         static void Is(bool ok, string name)
@@ -341,21 +342,23 @@ namespace KeroseneSetup
                 assets += (assets == "" ? "" : ",") + "{\"name\":\"" + z.Item1 + "\",\"digest\":\"sha256:" + Files.Hash(hook[z.Item1]) + "\"}";
             }
             hook["latest"] = Files.Utf8.GetBytes("{\"tag_name\":\"v9.9.9\",\"assets\":[" + assets + "]}");
-            Release.Fetch = (address, max) => address.Contains("ACDevkit/Kerosene-Installer/") ? FetchApp(address, max) : address.EndsWith("Kerosene/releases/latest") ? Files.Utf8.GetBytes("{\"tag_name\":\"v" + Release.Bundled + "\",\"assets\":[]}") : hook[address.Split('/').Last()];
+            Release.Fetch = (address, max) => address.Contains("ACDevkit/Kerosene-Installer/") ? FetchApp(address, max) : address.Contains("0x000NULL/vicerpf") ? FetchVicerpf(address) : address.EndsWith("Kerosene/releases/latest") ? Files.Utf8.GetBytes("{\"tag_name\":\"v" + Release.Bundled + "\",\"assets\":[]}") : hook[address.Split('/').Last()];
         }
 
         // With names of tests: only those. "all" is the same as none.
         static int Main(string[] args)
         {
-            Target.Running = name => false;
+            Target.Running = name => running;
             Quicker();
             Directory.CreateDirectory(root);
             try
             {
                 Serve();
-                var all = new Action[] { Whole, Cancelled, InUse, Stuck, Play, Kinds, Finding, Homes, Mods, Hook, Asking, Points, Switching, GoingBack, Choosing, Bringing, Dropping, Others, Renewing, Staying, Shopping, Launching }.Where(t => args.Length == 0 || args[0] == "all" || args.Contains(t.Method.Name)).ToArray();
+                var all = new Action[] { Whole, Cancelled, InUse, Stuck, Play, Kinds, Finding, Homes, Mods, Hook, Asking, Points, Switching, GoingBack, Choosing, Bringing, Dropping, Others, Renewing, Staying, Shopping, Launching };
+                var after = new Action[] { Rebuilding, FetchingVicerpf };  // they start many programs, and Play counts on the time one takes
+                Func<Action, bool> asked = t => args.Length == 0 || args[0] == "all" || args.Contains(t.Method.Name);
                 var wrong = new List<string>();
-                Parallel.ForEach(all, new ParallelOptions { MaxDegreeOfParallelism = 4 }, test =>
+                Action<Action> run = test =>
                 {
                     try
                     {
@@ -365,7 +368,9 @@ namespace KeroseneSetup
                     {
                         lock (wrong) wrong.Add(test.Method.Name + ": " + e);
                     }
-                });
+                };
+                foreach (var some in new[] { all, after })
+                    Parallel.ForEach(some.Where(asked).ToArray(), new ParallelOptions { MaxDegreeOfParallelism = 4 }, run);
                 wrong.ForEach(Console.WriteLine);
                 Console.WriteLine((wrong.Count > 0 ? wrong.Count + " failed, " : "") + "Passed " + passed + " bridge checks");
                 return wrong.Count;

@@ -25,7 +25,7 @@ function bar(){
  if(route.p==='task'&&t.stage==='review'){const need=approvals(t).filter(a=>!t.agree[a[0]]),ok=t.ids.length&&t.plan&&t.plan.changes&&(t.mode!=='addons'||S.cart.size)&&!need.length;
   title=!t.ids.length?'Choose where':t.ids.length===1?S.emus[t.ids[0]].name:plural(t.ids.length,'emulator');sub=!t.ids.length?'Tick at least one emulator':t.plan==='busy'?'Working out every file change':t.mode==='addons'&&!S.cart.size?'Pick at least one mod':t.plan instanceof Error?'This can’t start yet':need.length?(need.length===1?'Tick the box above first':'Tick the '+need.length+' boxes above first'):'Ready. Keep the game closed';
   main=ok||!need.length||!t.plan||!t.plan.changes||t.mode==='addons'&&!S.cart.size?[JOB[t.mode][2]+(t.ids.length>1?' '+t.ids.length:''),'run','',!ok]:[JOB[t.mode][2]+(t.ids.length>1?' '+t.ids.length:''),'approve'];if(main[1]==='approve')cls='waits';side=['Cancel','back']}
- else if(route.p==='task'&&t.stage==='run'){title=t.stop?'Putting every file back':t.at===0?'Backing up files':t.at===1?'Writing files':'Finishing';sub=t.ids.map(i=>S.emus[i].name).join(', ');main=[Math.round(t.p*100)+'%','none'];cls='busy';p=t.p;side=t.stop?null:['Cancel','cancel']}
+ else if(route.p==='task'&&t.stage==='run'){title=t.stop?'Putting every file back':t.at===0?'Backing up files':t.at===1?'Writing files':'Finishing';if(t.mod&&!t.stop)title=t.at<2?'Building the archives':'Finishing';sub=t.ids.map(i=>S.emus[i].name).join(', ');main=[Math.round(t.p*100)+'%','none'];cls='busy';p=t.p;side=t.stop?null:['Cancel','cancel']}
  else if(route.p==='task'&&t.stage==='done'){title=t.ids.length===1?S.emus[t.ids[0]].name:plural(t.ids.length,'emulator');sub=t.mode==='remove'?'You can install it again any time':'Ready to play';main=t.mode==='remove'||t.ids.length!==1?['Done','finish']:[verb(S.emus[t.ids[0]]),'playthis',t.ids[0]];side=main[1]==='finish'?null:['Done','finish']}
  else if(route.p==='task'){title=t.title;sub=t.stuck&&t.stuck.length?'Look at the files above first':'Every file is as it was';main=['Try again','retry'];side=['Back','finish']}
  else if(g){const at=S.emus.find(x=>x.uid===g.uid)||e,look=g.stage==='waiting';title=g.on?'Playing '+at.name:look?at.name+' needs you':g.stage==='preparing'?'Preparing '+at.name:'Starting '+at.name;
@@ -41,13 +41,16 @@ function bar(){
  b.className='slab'+(main[0].length>6?' long':'')+(cls?' '+cls:'');b.style.setProperty('--p',p);b.lastChild.textContent=main[0];b.dataset.do=main[1];b.dataset.a=main[2]===undefined?'':main[2];b.disabled=!!main[3];
  b.setAttribute('aria-label',main[0]==='Play'?'Play '+(e||{}).name:main[0]);o.hidden=!side;if(side){o.textContent=side[0];o.dataset.do=side[1];o.dataset.a=side[2]===undefined?'':side[2];o.setAttribute('aria-label',side[0]==='Play'?'Play '+e.name:side[0])}hints()}
 
+// vicerpf can read a big mod for a while. When the page is left before its review is there, that stops.
+const unlook=()=>{const t=S.task;if(t&&t.mod&&t.stage==='review'&&t.plan==='busy'){ask('leavereview');S.task=null}};
 function go(to,keepTrail){const [p,...a]=String(to).split(':');if(S.task&&S.task.stage==='run')return;
  if(!keepTrail)trail.push([route,view.scrollTop,mark(document.activeElement)]);if(NAV.some(n=>n[0]===p)&&!a.length)trail=[]; // opened from another page with "set:1", there's a way back
- if(p!=='task'&&S.task&&p!=='mods'&&p!=='item')S.task=null;route={p,a:a.join(':')};draw(true);load();const f=view.querySelector('h1[tabindex]');if(f)f.focus({preventScroll:true})}
+ if(p!=='task'){unlook();if(p!=='mods'&&p!=='item')S.task=null}route={p,a:a.join(':')};draw(true);load();const f=view.querySelector('h1[tabindex]');if(f)f.focus({preventScroll:true})}
 function back(){if(S.task&&S.task.stage==='run')return;const l=trail.pop();if(!l){if(route.p!=='home')go('home',true);return}
- if(route.p==='task'&&l[0].p!=='task')S.task=null;route=l[0];if(route.p==='task'&&!S.task)route={p:'home',a:''};draw(true);load();view.scrollTop=l[1];const f=l[2]&&document.querySelector(l[2]);if(f)f.focus({preventScroll:true})}
+ if(route.p==='task'&&l[0].p!=='task'){unlook();S.task=null}route=l[0];if(route.p==='task'&&!S.task)route={p:'home',a:''};draw(true);load();view.scrollTop=l[1];const f=l[2]&&document.querySelector(l[2]);if(f)f.focus({preventScroll:true})}
 function load(){
  if((route.p==='mods'||route.p==='item')&&S.catalog===null)shop();
+ if(route.p==='mods')gamemods();
  if(route.p==='mods')ask('near').then(n=>{if(n!==S.near){S.near=n;if(route.p==='mods')draw()}},()=>{});
  if(route.p==='saves'){points();ask('backups').then(x=>x,x=>x).then(x=>{S.replaced=x;if(route.p==='saves'&&S.kept)draw()})}
  if(route.p==='licences'&&!S.licences)ask('licences').then(x=>S.licences=x,x=>S.licences=[{name:'Licences',text:x.message}]).then(()=>{S.lic=0;route.p==='licences'&&draw()});
@@ -60,6 +63,17 @@ function flip(e,what,more,show,said,where){if(S.flipping)return;S.flipping=true;
 function wear(i,k){const e=cur(),m=e.items[i],l=m&&m.looks[k];if(!l)return;
  flip(e,'wear',{look:l.key},()=>e.items.forEach(x=>{if(x.looks){x.looks.forEach(y=>y.worn=y===l);x.worn=x===m}}),'Kerosene starts in '+l.name+' the next time you play','Settings, Appearance');
  const f=view.querySelector('[data-do="wear"]');if(f&&!view.contains(document.activeElement))f.focus({preventScroll:true})}
+// Asked each time the page opens, as vicerpf can be used without this app too.
+const gamemods=()=>{const e=cur();if(e&&e.state!=='no')ask('gamemods',{target:e.id}).then(x=>x,x=>({works:true,here:true,used:true,game:true,mods:[],conflicts:[],trouble:x.message})).then(x=>{if(!cur()||cur().uid!==e.uid)return;S.rpf={uid:e.uid,...x};if(route.p==='mods'&&S.tab===0)draw()})};
+const getrpf=then=>{const e=cur();if(S.getting)return;S.getting=true;draw();toast('Getting vicerpf from GitHub');ask('gameget',{target:e.id}).then(x=>{S.getting=false;S.rpf={uid:e.uid,...x};draw();then?then():toast('vicerpf is ready')},x=>{S.getting=false;draw();failed(x)})};
+// One goes in at a time, with a review of its own. What's missing for it is said first.
+function gameadd(m){const e=cur(),t=S.task;
+ if(t&&t.stage==='review'&&t.mode!=='gameadd'){box('Game mods go in one at a time',m.name+' changes the game itself, so it gets a review of its own. Finish or cancel this one, then add it again.',[['Close']]);return}
+ ask('gamemods',{target:e.id}).then(g=>{if(!cur()||cur().uid!==e.uid)return;S.rpf={uid:e.uid,...g};const go=()=>{if(route.p==='task')back();start('gameadd',[S.cur],{mod:m})};
+  if(!g.works)box('Not on '+e.name+' yet',m.name+' is a game mod. So far the app adds them on LarpCity, VODKA, the VIctory builds, and a LARP that’s new enough to load mods.',[['Close']]);
+  else if(!kero(e))box('Kerosene comes first','Install Kerosene on '+e.name+', then add '+m.name+' again.',[['Close'],['Install Kerosene',()=>DO.install(S.cur),1]]);
+  else if(!g.here)box('Game mods use vicerpf','To add '+m.name+', the app needs vicerpf. It’s a free program of its own that builds mods into the game’s archives.\n\nThe app downloads it from github.com/0x000NULL/vicerpf, checks it, and only runs it for your game mods.',[['Not now'],['Get vicerpf',()=>getrpf(go),1]]);
+  else go()},failed)}
 const points=()=>ask('saves').then(x=>x,x=>x).then(x=>{if(!S.saving){S.saves=x;if(route.p==='saves')draw()}});
 // One at a time: the buttons are off until it's done.
 function saving(what,more,said){if(S.saving)return;S.saving=true;draw();ask(what,more).then(x=>{S.saving=false;S.saves=Array.isArray(x)?x:x.list;if(route.p==='saves')draw();toast(said(x))},x=>{S.saving=false;if(route.p==='saves')draw();points();box('Nothing was changed',x.message,[['Close']])})}
@@ -85,13 +99,13 @@ function show(){$('#hits').innerHTML=(hits.length?h`${hits.map((x,i)=>h`<button 
 
 // ---- Tasks ---------------------------------------------------------------------------------------------------------
 function start(mode,ids,more){if(S.game){toast('Close the game first');return}
- trail.push([route,view.scrollTop,mark(document.activeElement)]);S.task={mode,ids,...more,came:route,wide:ids.length>1&&ids.length<5,stage:'review',plan:null,agree:{},set:{},wear:'',dress:[],menu:null,p:0,at:0,file:''};route={p:'task',a:''};draw(true);const f=view.querySelector('h1');if(f)f.focus({preventScroll:true});plan()}
+ unlook();trail.push([route,view.scrollTop,mark(document.activeElement)]);S.task={mode,ids,...more,came:route,wide:ids.length>1&&ids.length<5,stage:'review',plan:null,agree:{},set:{},wear:'',dress:[],menu:null,p:0,at:0,file:''};route={p:'task',a:''};draw(true);const f=view.querySelector('h1');if(f)f.focus({preventScroll:true});plan()}
 // The mods picked, from the Workshop and the player's own.
 const bag=own=>[...S.cart.values()].filter(x=>!!x.own===!!own&&!x.along).map(x=>x.id);
 // What a picked addon needs comes along by itself: the review says which, and it goes again when nothing needs it.
 const alone=()=>S.cart.forEach((x,id)=>{if(x.along)S.cart.delete(id)});
 function plan(){const t=S.task;if(!t.ids.length||t.mode==='addons'&&!S.cart.size){t.plan=null;draw();return}t.plan='busy';const n=t.asked=(t.asked||0)+1;draw();
- ask('review',{mode:t.mode==='drop'?'addons':t.mode,targets:t.ids.map(i=>S.emus[i].id),...(t.mode==='install'||t.mode==='addons'?{items:bag(),own:bag(1),wear:t.wear}:{items:[]}),...(t.mode==='install'?{menu:t.set}:{}),remove:t.drop||[],...(t.mode==='drop'?{drop:t.mine||[],data:!!t.data}:{}),...(t.from?{backup:t.from.id}:{})}).then(x=>x,x=>x).then(x=>{if(S.task===t&&t.asked===n&&t.stage==='review'){t.plan=x;if(x.changes){t.saved=x.saved;if(t.mode==='install'||t.mode==='addons'){Object.assign(t,{dress:x.looks||[],wear:x.wear||'',menu:x.menu});alone();(x.along||[]).forEach(a=>{const it=Array.isArray(S.catalog)&&S.catalog.find(i=>i.id===a.id);if(it)S.cart.set(it.id,{...it,along:a.need})})}}
+ ask('review',t.mod?{mode:'game',task:t.mode.slice(4),targets:t.ids.map(i=>S.emus[i].id),name:t.mod.name,own:t.mod.id}:{mode:t.mode==='drop'?'addons':t.mode,targets:t.ids.map(i=>S.emus[i].id),...(t.mode==='install'||t.mode==='addons'?{items:bag(),own:bag(1),wear:t.wear}:{items:[]}),...(t.mode==='install'?{menu:t.set}:{}),remove:t.drop||[],...(t.mode==='drop'?{drop:t.mine||[],data:!!t.data}:{}),...(t.from?{backup:t.from.id}:{})}).then(x=>x,x=>x).then(x=>{if(S.task===t&&t.asked===n&&t.stage==='review'){t.plan=x;if(x.changes){t.saved=x.saved;if(t.mode==='install'||t.mode==='addons'){Object.assign(t,{dress:x.looks||[],wear:x.wear||'',menu:x.menu});alone();(x.along||[]).forEach(a=>{const it=Array.isArray(S.catalog)&&S.catalog.find(i=>i.id===a.id);if(it)S.cart.set(it.id,{...it,along:a.need})})}}
   if(t.auto&&route.p==='task'){t.auto=false;if(!x.changes){back();toast('Kerosene wasn’t updated. '+x.message.split('\n')[0]);return}if(x.changes.length&&!approvals(t).length){run();return}}if(route.p==='task')draw()}})}
 // The list as it is now. The chosen emulator and the task's stay the same ones, wherever they are in it.
 function take(l,was){if(!l)return;const t=S.task,before=cur(),page=route.p==='emu'?S.emus[route.a]:null;
@@ -99,22 +113,22 @@ function take(l,was){if(!l)return;const t=S.task,before=cur(),page=route.p==='em
  S.emus=l;S.cur=c>=0?c:Math.max(0,l.findIndex(kero));if(!before||!cur()||before.uid!==cur().uid||before.items.length!==cur().items.length)S.picked.clear();if(t)t.ids=[...new Set(on.map(at))].filter(i=>i>=0);
  if(page){const i=at(page);if(i>=0)route.a=String(i);else route={p:'emus',a:''}}}
 // The engine does what the review showed, and nothing else. It answers once every file is written, or put back.
-function run(){const t=S.task;if(!t||t.stage!=='review'||!t.plan||!t.plan.changes)return;if(t.agree.licence)keep('licence',1);Object.assign(t,{stage:'run',p:0,at:0,stop:false,file:''});flame.level=.45;draw(true);
+function run(){const t=S.task;if(!t||t.stage!=='review'||!t.plan||!t.plan.changes)return;if(t.agree.licence)keep('licence',1);Object.assign(t,{stage:'run',p:0,at:t.mod?1:0,stop:false,file:''});flame.level=.45;draw(true);
  ask('commit',{plan:t.plan.plan}).then(x=>{take(x.emulators);ended(t,x);if(!x.emulators)scan()},x=>ended(t,{done:false,stuck:[],error:x.message}))}
-function ended(t,x){if(dlg.open)dlg.close();t.backup=x.backup;t.stuck=x.stuck;
+function ended(t,x){if(dlg.open)dlg.close();t.backup=x.backup;t.stuck=x.stuck;t.said=x.said;
  if(x.done){flame.level=.16;flame.hit(innerWidth*.7,innerHeight*.8,1.4);t.stage='done';if(t.mode==='install'||t.mode==='addons'){t.looks=[...S.cart.values()].every(x=>x.type==='theme');t.wears=(t.dress.find(l=>l.key===t.wear)||{}).name;S.cart.clear()}}
  else{flame.level=0;t.stage='failed';const some=x.stuck.length;t.title=some?'Some files need you':x.cancelled?'Cancelled':'Nothing was changed';
-  t.lead=some?'It stopped, and '+plural(some,'file')+' couldn’t be put back. The originals are in the backup.':x.cancelled?'Every file was put back the way it was.':'It stopped, and every file is as it was.';t.error=x.cancelled&&!some?'You can start again whenever you like.':x.error}
+  t.lead=some&&t.mod?'It stopped, and the app can’t tell whether everything was put back. Close the game and open Mods: vicerpf goes on with it there.':some?'It stopped, and '+plural(some,'file')+' couldn’t be put back. The originals are in the backup.':x.cancelled?'Every file was put back the way it was.':'It stopped, and every file is as it was.';t.error=x.cancelled&&!some?'You can start again whenever you like.':x.error}
  draw(true)}
 heard=m=>{if(m.fetched!==undefined){fetched(m.fetched);return}if(m.game){playing(m.game);return}if(m.found){found(m.found);return}const t=S.task;if(!t||t.stage!=='run')return;
  if(m.closing){if(!t.stop)box('Stop and put everything back?','The app is still changing files. It can stop now and put back every file it changed, or finish first.',[['Keep going'],['Stop and put back',()=>DO.cancel(),1]]);return}
- const [p,file]=m.progress,at=p<25?0:p<100?1:2;t.p=p/100;t.file=file;if(!t.stop)flame.level=.45+t.p*.75;if(at!==t.at&&!t.stop){t.at=at;draw()}else{bar();const n=$('#now');if(n)n.textContent=file}};
+ const [p,file]=m.progress,at=p<100?p<25&&!t.mod?0:1:2;t.p=p/100;t.file=file;if(!t.stop)flame.level=.45+t.p*.75;if(at!==t.at&&!t.stop){t.at=at;draw()}else{bar();const n=$('#now');if(n)n.textContent=file}};
 const clock=n=>(n<3600?Math.floor(n/60):Math.floor(n/3600)+':'+String(Math.floor(n%3600/60)).padStart(2,'0'))+':'+String(n%60).padStart(2,'0');
 // The game is started and watched by C#. The page only shows what it's told, and nothing here can close a game.
 const launcher=e=>ask('launcher',{target:e.id}).then(()=>toast('Opening '+e.name+'’s launcher'),failed);
 function play(){const e=cur();if(!e)return;if(S.game){toast('A game is already running');return}
  if(e.play==='launcher'){launcher(e);return}if(e.play!=='play'){DO.program(S.cur);return}
- S.task=null;route={p:'play',a:''};trail=[];playing({uid:e.uid,stage:'starting',mine:true});
+ unlook();S.task=null;route={p:'play',a:''};trail=[];playing({uid:e.uid,stage:'starting',mine:true});
  ask('play',{target:e.id,small:!!(kept.small||{})[e.uid]}).catch(x=>playing({uid:e.uid,stage:'failed',text:x.message}))}
 function playing(m){const was=S.game,e=S.emus.find(x=>x.uid===m.uid),at=S.emus.indexOf(e);clearInterval(timer);if(e&&m.played)e.played=m.played;
  if(m.stage==='ended'||m.stage==='failed'){S.game=null;flame.level=0;draw();if(!was||!e)return;
@@ -158,7 +172,7 @@ const DO={
  hit(i){const x=hits[i];dlg.close();if(x)DO[x[3]](x[4])},
  answer(i){const a=answers[i];dlg.close();if(a&&a[1])a[1]()},
  tile(i){+i===S.cur?go('emu:'+i):DO.choose(i)}, // the chosen one opens when it's pressed again
- choose(i){if(S.game){toast('Close the game first');return}S.cur=+i;keep('chosen',cur().uid);S.picked.clear();draw()},
+ choose(i){if(S.game){toast('Close the game first');return}S.cur=+i;keep('chosen',cur().uid);S.picked.clear();draw();if(route.p==='mods')gamemods()},
  playthis(i){S.cur=+i;keep('chosen',cur().uid);play()},
  leave(){ask('leave').catch(failed)},
  series(i){const e=S.emus[i],l=kept.small||{};keep('small',{...l,[e.uid]:!l[e.uid]});draw()},
@@ -186,6 +200,8 @@ const DO={
  modupdate(){const l=[...S.picked].map(i=>fresher(cur(),cur().items[i])).filter(Boolean);if(!l.length){toast('The selected mods are up to date');return}l.forEach(x=>S.cart.set(x.id,x));S.picked.clear();draw()},
  modremove(){const l=[...S.picked].map(i=>cur().items[i]);S.picked.clear();start('drop',[S.cur],{drop:l.filter(m=>m.ws).map(m=>m.ws),mine:l.filter(m=>!m.ws).map(m=>m.type==='theme'?'theme:'+m.looks[0].key:'addon:'+m.file),going:l.map(m=>({name:m.name,type:m.type,own:!m.ws}))})},
  modbin(i){S.picked=new Set([+i]);DO.modremove()},
+ gamelook(){gamemods()},gameget(){getrpf()},gamebuild(){start('gamerebuild',[S.cur],{mod:{name:''}})},
+ gameturn(i){const m=S.rpf.mods[i];start(m.off?'gameon':'gameoff',[S.cur],{mod:m})},gamebin(i){start('gameremove',[S.cur],{mod:S.rpf.mods[i]})},
  itemremove(id){const m=cur().items.find(x=>x.ws===id);start('drop',[S.cur],{drop:[id],mine:[],going:[{name:m.name,type:m.type,own:false}]})},
  openitem(id){ask('open',{link:'item',id}).catch(failed)},copylog(){ask('copylog').then(()=>toast('The log is copied'),failed)},
  nearby(){bring('nearby')},ownfiles(){bring('ownfiles')},ownfolder(){bring('ownfolder')},
@@ -221,9 +237,10 @@ function hookin(e,to){toast('Putting in ViceHook '+to);ask('hookupdate',{target:
 // The player's own files, dropped or chosen. C# reads and checks each before it goes on the list.
 function bring(what,files){if(S.reading)return;S.reading=true;draw();ask(what,{keep:bag(1)},files).then(x=>{S.reading=false;if(!x){draw();return}
   x.added.forEach(i=>S.cart.set(i.id,i));const t=S.task,here=route.p==='task'&&t&&t.stage==='review'&&(t.mode==='install'||t.mode==='addons');
-  if(x.added.length&&here)plan();else if(here||S.task&&S.task.stage==='run')draw();else{S.tab=2;route.p==='mods'?draw():go('mods')}
-  if(x.refused.length)box(x.added.length?'Some can’t be added':x.refused.length>1?'These can’t be added':'This can’t be added',h`${x.refused.map(r=>h`<p style="white-space:pre-line"><b>${r.name}</b><br>${r.why}</p>`)}`,[['Close']]);
-  else toast(x.added.length===1?x.added[0].name+' is on your list':plural(x.added.length,'file')+' are on your list')},x=>{S.reading=false;draw();failed(x)})}
+  const then=()=>x.game&&gameadd(x.game);
+  if(x.added.length&&here)plan();else if(here||x.game&&!x.added.length||S.task&&S.task.stage==='run')draw();else{S.tab=2;route.p==='mods'?draw():go('mods')}
+  if(x.refused.length){box(x.added.length||x.game?'Some can’t be added':x.refused.length>1?'These can’t be added':'This can’t be added',h`${x.refused.map(r=>h`<p style="white-space:pre-line"><b>${r.name}</b><br>${r.why}</p>`)}`,[['Close']]);dlg.addEventListener('close',then,{once:true})}
+  else if(x.game)then();else toast(x.added.length===1?x.added[0].name+' is on your list':plural(x.added.length,'file')+' are on your list')},x=>{S.reading=false;draw();failed(x)})}
 function dropped(files){document.documentElement.classList.remove('drag');if(!files.length||dlg.open||S.reading||S.task&&S.task.stage==='run')return;
  if(!cur()){toast('Add an emulator first');return}if(S.game){toast('Close the game first');return}
  if(host&&!host.postMessageWithAdditionalObjects){toast('Use Choose files here. Dropping needs a newer WebView2');S.tab=2;go('mods');return}bring('own',files)}

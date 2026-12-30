@@ -10,9 +10,10 @@ using System.Threading;
 namespace KeroseneSetup
 {
     // What the page can ask of the engine. The page never sends a path or an address to use, only the number of an emulator
-    // or of a file the player dropped, or the name of a link. Only "commit" and "hookupdate" change files. A commit names a review, and does exactly what
-    // that review showed: the engine refuses it when any of the files has changed since.
-    sealed class Bridge
+    // or of a file the player dropped, or the name of a link. Only "commit" and "hookupdate" change an emulator's files. A commit names a review, and does
+    // exactly what that review showed: the engine refuses it when any of the files has changed since. "gameget" only writes to
+    // the app's own folder, and vicerpf undoes a change of its own that was stopped halfway, whenever it's asked something.
+    sealed partial class Bridge
     {
         readonly Discovery discovery;
         readonly List<Build> known = new List<Build>();  // a build's number is its place here, for as long as the app is open
@@ -100,6 +101,13 @@ namespace KeroseneSetup
                 Stop();
                 return null;
             }
+            if (ask == "leavereview")
+            {
+                LeaveReview();
+                return null;
+            }
+            if (ask == "review" && "game".Equals(m.ContainsKey("mode") ? m["mode"] : null))
+                return LookOver(m);
             if (ask == "commit" || ask == "hookupdate")
                 return Change(ask, m);
             if (ask == "appupdate")
@@ -202,6 +210,10 @@ namespace KeroseneSetup
                     return Emulators();
                 case "review":
                     return Review(m);
+                case "gamemods":
+                    return GameMods(m);
+                case "gameget":
+                    return GetVicerpf(m);
                 case "hook":
                     var on = Holds(m);
                     hook = HookRelease.Latest();
@@ -734,6 +746,8 @@ namespace KeroseneSetup
                         var plan = reviewed;
                         Files.Require(plan != null && m.TryGetValue("plan", out n) && n is int && (int)n == review, "Look over the changes again first.");
                         reviewed = null;
+                        if (plan.Item1 == "game")
+                            return WriteGame(plan.Item2[0], plan.Item3, mine.Token);
                         return Write(plan.Item1, plan.Item2, plan.Item3, mine.Token);
                     }
                 }
