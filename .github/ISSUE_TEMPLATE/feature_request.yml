@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest something for the installer
+description: Suggest something for the app
 labels: ["enhancement"]
 body:
   - type: textarea

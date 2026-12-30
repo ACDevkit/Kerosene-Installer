@@ -4,533 +4,11 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Collections.Generic;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Threading;
+using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
 
 namespace KeroseneSetup
 {
-    // Exercise the same pages without opening a window, scanning the PC or loading a plugin.
-    sealed partial class Wizard
-    {
-        void Proceed()
-        {
-            if (primary == null || !primary.IsEnabled)
-                throw new Exception("Expected an enabled forward button.");
-            primary.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            var timeout = DateTime.UtcNow.AddSeconds(60);
-            while (busy && DateTime.UtcNow < timeout)
-            {
-                var frame = new DispatcherFrame();
-                Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => frame.Continue = false));
-                Dispatcher.PushFrame(frame);
-                Thread.Sleep(5);
-            }
-            if (busy)
-                throw new TimeoutException("Desktop wizard did not finish.");
-        }
-        void Accept()
-        {
-            var check = page.Children.OfType<CheckBox>().Single();
-            check.IsChecked = true;
-            check.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
-        }
-        internal void CheckNavigation(string folder)
-        {
-            wsSwitchesOpen = true;
-            Welcome();
-            Proceed();
-            Tests.Is(!primary.IsEnabled && StepText.StartsWith("Step 1 of 5"),
-                     "fresh install starts at the licence gate");
-            Accept();
-            Proceed();
-            Tests.Is(!primary.IsEnabled, "an empty scan cannot continue");
-            AddTarget(folder);
-            AddTarget(folder);
-            Tests.Is(targets.Count == 1 && selected.Count == 1, "duplicate folder choices select one copy");
-            var original = selected.Single();
-            RefreshTargets(IncludeManualFolders(new List<Target>()), true);
-            Tests.Is(selected.Single() != original && selected.Single().Mods == original.Mods,
-                     "a new scan revalidates a manually selected folder");
-            RefreshTargets(IncludeManualFolders(new List<Target> { original }), true);
-            Tests.Is(targets.Count == 1 && selected.Single() == original, "automatic and manual matches combine");
-            Proceed();
-            foreach (var box in page.Children.OfType<CheckBox>())
-            {
-                box.IsChecked = !box.IsChecked;
-                box.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
-            }
-            Tests.Is(updates == false && autoAddons == true, "the two update choices are independent");
-            goBack.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            RefreshTargets(IncludeManualFolders(new List<Target>()), true);
-            Proceed();
-            Tests.Is(updates == false && autoAddons == true, "Back and search retain edited update choices");
-            Directory.CreateDirectory(Path.GetDirectoryName(original.Settings));
-            File.WriteAllText(original.Settings, "update_check=1\r\nworkshop_auto_addons=0\r\n");
-            RefreshTargets(IncludeManualFolders(new List<Target>()), true);
-            Proceed();
-            Tests.Is(updates == true && autoAddons == false,
-                     "rescan reloads update choices when settings changed outside the installer");
-            RefreshTargets(new List<Target>(), true);
-            Tests.Is(!primary.IsEnabled && selected.Count == 0, "a missing installation loses its selection");
-            targets.Add(original);
-            original.Version = source.Tag;
-            Start(Mode.Update, true);
-            Accept();
-            Proceed();
-            Tests.Is(!primary.IsEnabled && selected.Count == 0, "current copy excluded from Update");
-            original.Version = "0.1.0";
-            Tests.Is(Unavailable(original) == null, "Update offers an older copy");
-            Start(Mode.Repair, true);
-            Tests.Is(Unavailable(original) != null, "Repair explains an older copy");
-            original.Version = source.Tag;
-            Tests.Is(Unavailable(original) == null, "Repair offers a matching copy");
-            Start(Mode.Install, true);
-            Tests.Is(Unavailable(original) != null, "add another emulator skips installed copies");
-            Start(Mode.Addons);
-            Tests.Is(StepText.StartsWith("Step 1 of 4"),
-                     "addon flow starts at step one of four");
-            Start(Mode.Remove);
-            Tests.Is(!primary.IsEnabled && StepText.StartsWith("Step 1 of 3"),
-                     "uninstall has three steps and never preselects a copy");
-            busy = true;
-            Stop();
-            Tests.Is(closeWhenIdle && buttons.Children.OfType<TextBlock>().Any(),
-                     "close during a scan is acknowledged and deferred");
-            busy = false;
-            closeWhenIdle = false;
-        }
-        internal void CheckFlow(Target item, Addon plugin)
-        {
-            targets.Add(item);
-            Welcome();
-            Proceed();
-            Accept();
-            Proceed();
-            Proceed();
-            Import(new[] { plugin.Source });
-            Proceed();
-            Tests.Is(!primary.IsEnabled && !File.Exists(item.Asi), "native install waits for approval");
-            Accept();
-            Proceed();
-            item.Refresh();
-            Tests.Is(item.Installed && File.Exists(Path.Combine(item.Mods, plugin.Name + ".asi")),
-                     "native wizard installs the selected addon with Kerosene");
-            Snapshot("done");
-            // The first page and an emulator's own page, once it has Kerosene.
-            Welcome();
-            Tests.Is((string)primary.Content == "Browse the Workshop", "with everything up to date, the first page offers the Workshop");
-            Tests.Is(page.Children.OfType<Grid>().Count() == targets.Count, "every emulator is a row on the first page");
-            Snapshot("home");
-            Emulator(item);
-            Tests.Is((string)primary.Content == "Add addons or themes", "an up to date emulator offers addons first");
-            Snapshot("emulator-installed");
-            StartFor(Mode.Addons, item);
-            Tests.Is(StepText.Contains("Addons and themes") && selected.Single() == item,
-                     "starting from an emulator's page skips choosing emulators");
-            Return();
-            Tests.Is(origin == item && heading.Text == item.Name.ToUpperInvariant(), "Back returns to the emulator's page");
-            item.Version = "0.13.1-alpha";
-            Welcome();
-            Tests.Is((string)primary.Content == "Update" &&
-                         page.Children.OfType<Grid>().First().Children.OfType<Button>().Any(b => b.Content as string == "Update"),
-                     "an older copy comes first, with its own Update button");
-            primary.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Accept();
-            Proceed();
-            Tests.Is(StepText.Contains("Addons and themes") && selected.Single() == item, "Update goes from the licence to the options");
-            item.Refresh();
-            string original = Files.Digest(item.Asi);
-            Start(Mode.Addons);
-            Proceed();
-            Tests.Is(!primary.IsEnabled, "native wizard blocks empty addon-only batch");
-            var extra = Addon.Open(Tests.Plugin(@"another\Weather.asi"));
-            Import(new[] { extra.Source });
-            Proceed();
-            Accept();
-            Proceed();
-            Tests.Is(Files.Digest(item.Asi) == original && File.Exists(Path.Combine(item.Mods, "Weather.asi")),
-                     "native addon-only wizard preserves Kerosene");
-        }
-        void Wait(System.Threading.Tasks.Task work)
-        {
-            Until(() => work.IsCompleted);
-            work.GetAwaiter().GetResult();
-        }
-        bool Shows(string text)
-        {
-            return Under(layer).OfType<TextBlock>().Any(t => t.Text.Contains(text));
-        }
-        // An emulator with an older ViceHook, then the update from its page.
-        internal void CheckHook(Target item, string latest)
-        {
-            targets.Add(item);
-            // Kerosene on one emulator and not on another: the first page has all its commands, and they fit.
-            targets.Add(new Discovery(discovery.Home).Identify(Tests.Example(@"beside\bin\larp-beside-fixture.exe")));
-            Welcome();
-            Snapshot("home-mixed");
-            var tools = page.Children.OfType<StackPanel>().First();
-            Tests.Is(tools.Children.Count == 4 && tools.Children.OfType<Button>().Sum(b => b.DesiredSize.Width) + tools.Margin.Left <= page.ActualWidth,
-                     "every command on the first page fits");
-            Emulator(item);
-            Tests.Is(Under(page).OfType<Button>().Any(b => System.Windows.Automation.AutomationProperties.GetName(b).StartsWith("Check ViceHook")),
-                     "an emulator's page can check ViceHook");
-            Snapshot("emulator-vicehook");
-            Wait(LookUpHook(item));
-            Tests.Is(origin == item && Shows("The latest release is " + latest) && Shows("newer than the one it came with"),
-                     "an older ViceHook is offered the latest");
-            Snapshot("vicehook-update");
-            Dismiss();
-            Tests.Is(HookRelease.VersionOf(item.Hook) == "0.33.0", "Not now leaves ViceHook alone");
-            Wait(LookUpHook(item));
-            Under(layer).OfType<Button>().Single(b => b.Content as string == "Update ViceHook")
-                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Until(() => !busy);
-            Tests.Is(HookRelease.VersionOf(item.Hook) == latest && Shows("now has ViceHook " + latest), "Update ViceHook updates it");
-            Dismiss();
-            Wait(LookUpHook(item));
-            Tests.Is(Shows("the latest release") && !Under(layer).OfType<Button>().Any(b => b.Content as string == "Update ViceHook"),
-                     "a current ViceHook only says so");
-            Snapshot("vicehook-current");
-            Dismiss();
-        }
-        // The icon beside Help, and the update from it. The window closes when the new version runs.
-        internal void CheckSelfUpdate(string exe, string latest, Action breakDownload, Action mend)
-        {
-            Func<bool> icon = () => updateButton.Visibility == Visibility.Visible;
-            Func<string, Button> button = text => Under(layer).OfType<Button>().Single(b => b.Content as string == text);
-            Tests.Is(!icon(), "a current installer shows no update icon");
-            Wait(LookForUpdate(System.Threading.Tasks.Task.Run(new Func<SelfUpdate>(() => { throw new System.Net.WebException("offline"); }))));
-            Tests.Is(!icon() && dismiss == null, "offline, the installer's own check says nothing");
-            Wait(LookForUpdate(System.Threading.Tasks.Task.Run(() => SelfUpdate.Newer())));
-            Tests.Is(icon() && dismiss == null && ((string)updateButton.ToolTip).Contains(latest),
-                     "a newer installer shows its icon and interrupts nothing");
-            Snapshot("installer-icon");
-            busy = true;
-            Tests.Is(!updateButton.IsEnabled, "the installer can't be updated while it's working");
-            busy = false;
-            Help();
-            Tests.Is(Under(layer).OfType<Button>().Any(b => (b.Content as string ?? "").EndsWith(latest)), "Help offers the update too");
-            Snapshot("installer-help");
-            Dismiss();
-            OfferUpdate();
-            Tests.Is(Shows("Kerosene Installer " + latest + " is out"), "the update says what it is before it starts");
-            Snapshot("installer-update");
-            Dismiss();
-            string before = Files.Digest(exe);
-            breakDownload();
-            Wait(UpdateSelf(exe));
-            Tests.Is(Files.Digest(exe) == before && Shows("This version still works") && button("Open download page") != null && !busy,
-                     "a failed update keeps this version and gives another way");
-            Snapshot("installer-failed");
-            Dismiss();
-            mend();
-            bool closed = false;
-            Closed += (s, e) => closed = true;
-            Wait(UpdateSelf(exe));
-            Tests.Is(closed && Files.Digest(exe) != before, "the window closes for the new version");
-        }
-        internal void CheckDesktop(Desktop app)
-        {
-            desktop = app;
-            Offer();
-            Snapshot("offer");
-            Dismiss();
-            Tests.Is(!app.Installed && File.Exists(Asked), "Not now adds nothing and is remembered");
-            Help();
-            var add = Under(layer).OfType<Button>().Single(b => b.Content as string == "Add to Start menu");
-            Snapshot("help-add");
-            Dismiss();
-            AddToWindows();
-            Tests.Is(app.Installed && Under(layer).OfType<Button>().Any(b => b.Content as string == "Done"),
-                     "Help can add the installer to the Start menu");
-            Dismiss();
-            Help();
-            Tests.Is(!Under(layer).OfType<Button>().Any(b => b.Content as string == "Add to Start menu") &&
-                         Under(layer).OfType<Button>().Any(b => b.Content as string == "Installed apps"),
-                     "Help says where to uninstall it");
-            Snapshot("help-installed");
-            Dismiss();
-        }
-        internal void CheckAmericas(string folder)
-        {
-            targets.Clear();
-            AddFromHome(folder);
-            Tests.Is(targets.Count == 13 && page.Children.Count > 0, "a launcher's folder fills the first page");
-            Snapshot("americas");
-            Emulator(targets.Single(t => t.Spare));
-            Snapshot("americas-spare");
-            Start(Mode.Install, true);
-            Accept();
-            Proceed();
-            selected.Clear();
-            AddTarget(folder);
-            Tests.Is(targets.Count == 13 && selected.Count == 0, "a launcher's folder selects nothing by itself");
-            AddTarget(targets.Single(t => t.Name == Discovery.Bogdy).Root);
-            Tests.Is(targets.Count == 13 && selected.Single().Key == "F4", "one emulator's folder selects it");
-            Snapshot("americas-pick");
-        }
-        // Emulators the built-in Kerosene doesn't know yet, and then a release that does.
-        internal void CheckTooNew(List<Target> found, Release old, Release latest)
-        {
-            targets.AddRange(found);
-            source = old;
-            Start(Mode.Install, true);
-            Accept();
-            Proceed();
-            Tests.Is(found.Where(t => t.Name != "SHADDER").All(t => (Unavailable(t) ?? "").Contains("Needs Kerosene " + Release.NewLaunchers)) &&
-                         Unavailable(found.Single(t => t.Name == "SHADDER")) == null,
-                     "an emulator that needs a newer Kerosene says so");
-            Tests.Is(Under(page).OfType<TextBlock>().Count(b => b.Text.StartsWith("Needs Kerosene")) == 2, "and the page to pick them on shows them");
-            Snapshot("too-new");
-            // Install on its row, on the first page.
-            StartFor(Mode.Install, found.Single(t => t.Name == "Nerr 7"));
-            Accept();
-            Proceed();
-            Tests.Is(selected.Count == 0 && !primary.IsEnabled && Under(page).OfType<TextBlock>().Any(b => b.Text.StartsWith("Needs Kerosene")),
-                     "Install on its row says why it can't go in yet");
-            source = latest;
-            Tests.Is(found.All(t => Unavailable(t) == null), "and the newer one can go in");
-        }
-        void Snapshot(string file)
-        {
-            var root = (FrameworkElement)Content;
-            root.Measure(new Size(W, H));
-            root.Arrange(new Rect(0, 0, W, H));
-            root.UpdateLayout();
-            var bmp = new RenderTargetBitmap((int)W, (int)H, 96, 96, PixelFormats.Pbgra32);
-            bmp.Render(root);
-            var enc = new PngBitmapEncoder();
-            enc.Frames.Add(BitmapFrame.Create(bmp));
-            using (var f = File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
-                                                    "desktop-" + file + ".png"))) enc.Save(f);
-        }
-        // The app's own pages for the README's picture (preview/readme.cjs), at twice their size: the first page, a real
-        // install into an example folder as it goes, and the last page.
-        internal void Pictures(IEnumerable<Target> all, Target pick, string examples)
-        {
-            const double height = 560;
-            Action<string> take = name =>
-            {
-                // The example folders, as they'd be on someone's PC.
-                foreach (var t in Under(page).OfType<TextBlock>().Where(t => t.Text.StartsWith(examples)))
-                    t.Text = @"D:\Games" + t.Text.Substring(examples.Length);
-                var view = (FrameworkElement)Content;
-                view.Measure(new Size(W, height));
-                view.Arrange(new Rect(0, 0, W, height));
-                view.UpdateLayout();
-                var bmp = new RenderTargetBitmap((int)W * 2, (int)height * 2, 192, 192, PixelFormats.Pbgra32);
-                bmp.Render(view);
-                var png = new PngBitmapEncoder();
-                png.Frames.Add(BitmapFrame.Create(bmp));
-                using (var f = File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "picture-" + name + ".png"))) png.Save(f);
-            };
-            Func<FrameworkElement, string> spot = e =>
-            {
-                var at = e.TransformToAncestor((Visual)Content).Transform(new Point(0, 0));
-                return "[" + String.Join(",", new[] { at.X, at.Y, e.ActualWidth, e.ActualHeight }.Select(
-                                 n => n.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))) + "]";
-            };
-            targets.AddRange(all);
-            Welcome();
-            take("home");
-            string install = spot(Under(page).OfType<Button>().Single(b => b.Content as string == "Install"));
-            Start(Mode.Install, false, new List<Target> { pick });
-            plan = new Plan(discovery.Home, source, mode, selected, plugins, true, false);
-            Commit();
-            int next = 0;
-            var bar = page.Children.OfType<ProgressBar>().Single();
-            bar.ValueChanged += (s, e) =>
-            {
-                if (e.NewValue < next)
-                    return;
-                take("install-" + (next / 10).ToString("00"));
-                next += 10;
-            };
-            Until(() => !busy);
-            take("done");
-            string key = spot(Under(page).OfType<Border>().First(b => System.Windows.Automation.AutomationProperties.GetName(b) == "Menu key " + pick.Key));
-            File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "pictures.json"),
-                              "{\"install\":" + install + ",\"key\":" + key + "}");
-        }
-        internal void CheckWorkshop(Target item, Catalog c)
-        {
-            targets.Add(item);
-            Start(Mode.Addons);
-            selected.Clear();
-            selected.Add(item);
-            catalog = c;
-            ws.Catalog = c;
-            var icon = Release.Resource("icon.png");
-            foreach (var it in c.Items)
-            {
-                var bmp = new BitmapImage();
-                bmp.BeginInit();
-                bmp.CacheOption = BitmapCacheOption.OnLoad;
-                bmp.StreamSource = new MemoryStream(icon);
-                bmp.EndInit();
-                bmp.Freeze();
-                if (!String.IsNullOrEmpty(it.Thumb))
-                    pictures[it.Thumb] = bmp;
-            }
-            wsType = "addon";
-            Browse();
-            Tests.Is(wsGrid.Children.Count == c.Items.Count(i => i.IsAddon), "the Workshop lists its addons");
-            Snapshot("workshop");
-            wsQuery = "pack";
-            wsType = "theme";
-            Browse();
-            Tests.Is(wsGrid.Children.Count == 1, "Workshop search");
-            wsQuery = "";
-            wsStaff = true;
-            Browse();
-            Tests.Is(wsGrid.Children.Count == 1, "the Staff picks filter");
-            wsType = "addon";
-            Browse();
-            Tests.Is(wsGrid.Children.Count == 1 && wsGrid.Children[0] is Border, "a filter with no match says so");
-            wsStaff = false;
-            var addon = c.Find("test-addon");
-            Details(addon);
-            Snapshot("workshop-item");
-            Pick(addon);
-            Tests.Is(ws.Install.Any(i => i.Id == "test-addon") && ws.Install.Any(i => i.Id == "test-lib"),
-                     "picking an addon adds the addon it needs");
-            Pick(c.Find("test-pack"));
-            looksOf["test-pack"] = new List<KeyValuePair<string, string>> {
-                new KeyValuePair<string, string>("dusk.ini", "Soft Dusk"), new KeyValuePair<string, string>("vice.ini", "Vice Night") };
-            ws.Wear = "ws:test-pack/vice.ini";
-            ws.WearName = "Vice Night";
-            Options();
-            Tests.Is(primary.IsEnabled, "Workshop picks alone are enough to add");
-            Snapshot("workshop-options");
-            Details(c.Find("test-pack"));
-            Tests.Is(((string)primary.Content) == "Take off the list", "a picked item can be taken off the list");
-            primary.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Tests.Is(!ws.Install.Any(i => i.Id == "test-pack") && ws.Wear == null, "taking a theme off forgets starting in it");
-            var future = c.Find("test-future");
-            Details(future);
-            Tests.Is(!primary.IsEnabled, "an item for a newer Kerosene can't be added");
-        }
-        void Until(Func<bool> done)
-        {
-            var timeout = DateTime.UtcNow.AddSeconds(30);
-            while (!done())
-            {
-                if (DateTime.UtcNow > timeout)
-                    throw new TimeoutException("Desktop wizard did not finish.");
-                var frame = new DispatcherFrame();
-                Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => frame.Continue = false));
-                Dispatcher.PushFrame(frame);
-                Thread.Sleep(5);
-            }
-        }
-        void Ask(Func<Release> lookup)
-        {
-            var asked = UseLatest(System.Threading.Tasks.Task.Run(lookup));
-            Until(() => asked.IsCompleted);
-            asked.GetAwaiter().GetResult();
-            Welcome();
-        }
-        internal void CheckLatest(Target item, string latest, Action breakDownload)
-        {
-            targets.Add(item);
-            Func<bool> says = () => Under(page).OfType<TextBlock>().Any(t => t.Text.StartsWith("Couldn't check for a newer"));
-            Ask(() => { throw new System.Net.WebException("offline"); });
-            Tests.Is(source.Tag == Release.Bundled && says(), "offline, the built in release is used and the first page says so");
-            Snapshot("offline");
-            var wait = LookupWait;
-            LookupWait = TimeSpan.FromMilliseconds(50);
-            var held = new ManualResetEvent(false);
-            Ask(() => { held.WaitOne(20000); return Release.Latest(); });
-            LookupWait = wait;
-            held.Set();
-            Tests.Is(source.Tag == Release.Bundled && says(), "a slow connection doesn't hold the installer up");
-            Ask(() => Release.Latest());
-            Tests.Is(source.Tag == latest && online == true && !says(), "the latest release is used when the installer opens");
-            Start(Mode.Install);
-            Accept();
-            Proceed();
-            Proceed();
-            breakDownload();
-            Proceed();
-            Tests.Is(layer.Visibility == Visibility.Visible && !item.Installed &&
-                         Under(layer).OfType<Button>().Any(b => (b.Content as string) == "Use " + Release.Bundled),
-                     "a latest release that fails its checksum offers the built in one");
-            Snapshot("latest-failed");
-            Under(layer).OfType<Button>().Single(b => (b.Content as string) == "Use " + Release.Bundled)
-                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Proceed();
-            Tests.Is(source.Tag == Release.Bundled && plan != null && plan.Batch.Changes.Count > 0 && selected.Single() == item,
-                     "the built in release carries on with the same choices");
-        }
-        internal void CheckContrast(Target item)
-        {
-            targets.Add(item);
-            Welcome();
-            Tests.Is(K.Contrast && heading.Foreground == SystemColors.WindowTextBrush, "contrast themes use system colours");
-            Snapshot("contrast");
-            Start(Mode.Install);
-            Snapshot("contrast-licence");
-        }
-        static IEnumerable<DependencyObject> Under(DependencyObject o)
-        {
-            return LogicalTreeHelper.GetChildren(o).OfType<DependencyObject>().SelectMany(x => new[] { x }.Concat(Under(x)));
-        }
-        internal void CheckViews(Target item, Addon plugin, Theme theme)
-        {
-            Snapshot("welcome-empty");
-            targets.Add(item);
-            Welcome();
-            Snapshot("welcome");
-            Working("Looking for emulators", "Checking saved launcher locations and common folders on this PC.");
-            Snapshot("scanning");
-            busy = false;
-            Help();
-            Tests.Is(layer.Visibility == Visibility.Visible && !body.IsEnabled, "help opens in the window");
-            var said = Under(layer).ToArray();
-            Tests.Is(said.OfType<TextBlock>().Any(x => x.Text == "Kerosene Installer " + SetupVersion) &&
-                         said.OfType<Button>().Any(x => (x.ToolTip as string) == Discord) &&
-                         said.OfType<Button>().Any(x => (x.ToolTip as string) == Fluxer),
-                     "help says the installer's version and links to Discord and Fluxer");
-            Snapshot("help");
-            Dismiss();
-            Tests.Is(layer.Visibility != Visibility.Visible && body.IsEnabled, "a dialog closes and gives back the page");
-            Start(Mode.Install);
-            Tests.Is(!primary.IsEnabled && notices.All(t => t.Length > 100), "licences and gate");
-            Snapshot("notices");
-            accepted = true;
-            selected.Clear();
-            selected.Add(item);
-            Locations();
-            Snapshot("locations");
-            updates = true;
-            autoAddons = false;
-            Import(new[] { plugin.Source, theme.Source });
-            Tests.Is(plugins.Count == 1 && looks.Count == 1, "one picker takes addons and themes");
-            wear = looks[0];
-            Options();
-            Snapshot("options");
-            plan = new Plan(discovery.Home, source, mode, selected, plugins, updates, autoAddons, looks, wear);
-            Summary();
-            Tests.Is(!primary.IsEnabled, "review requires trust");
-            Snapshot("review");
-            Emulator(item);
-            Tests.Is((string)primary.Content == "Install" && goBack != null, "an emulator without Kerosene offers Install");
-            Snapshot("emulator");
-            Start(Mode.Addons);
-            Options();
-            Tests.Is(!primary.IsEnabled, "addon only requires at least one addon");
-            Import(new[] { theme.Source });
-            Tests.Is(primary.IsEnabled, "a theme alone is enough to add");
-            Snapshot("addons-only");
-            Start(Mode.Remove);
-            Tests.Is(!primary.IsEnabled, "removal requires a selection");
-        }
-    }
-
     static partial class Tests
     {
         static int passed;
@@ -691,12 +169,11 @@ namespace KeroseneSetup
             Block(() => Workshop.Recheck(w3, Publish(604, packItem, lib, two)), "a pick revoked since is caught");
             RevokeId = "bad-one";
             // The menu's switches: written with Kerosene itself, left alone when only adding.
-            var sw = new WorkshopChanges { Consent = true, CheckStart = false, AutoThemes = true };
+            var sw = new WorkshopChanges { Consent = true };
             Apply(new Plan(d.Home, release, Mode.Repair, single, none, null, null, null, null, sw));
             string settings = Files.Text(a.Settings);
-            Is(settings.Contains("workshop_consent=1") && settings.Contains("workshop_enabled=1") &&
-                   settings.Contains("workshop_check_start=0") && settings.Contains("workshop_auto_themes=1"),
-               "the menu's Workshop switches are written with Kerosene");
+            Is(settings.Contains("workshop_consent=1") && settings.Contains("workshop_enabled=1"),
+               "the menu's Workshop switch is written with Kerosene");
             c = Publish(605, packItem, lib, two);
             var w4 = pick(c, new[] { "test-two" });
             w4.Consent = false;
@@ -779,6 +256,16 @@ namespace KeroseneSetup
                 Is(c.Items.Count == 4 && c.Find("test-bad") == null && c.Find("test-system") == null,
                    "unsafe Workshop items are left out, as the game does");
                 Is(Workshop.Load(d.Home, new[] { a }).Sequence == 500, "a signed catalog loads");
+                var plain = Workshop.Get;
+                int asked = 0;
+                Publish(500, packItem, lib, addonV1, future, bad, system);
+                Workshop.Get = (rel, max, why) => rel == "index.json" && asked++ == 0 ? new byte[] { 1 } : plain(rel, max, why);
+                Is(Workshop.Load(d.Home, new[] { a }).Sequence == 500 && asked == 2, "a list replaced during the download is fetched again");
+                asked = 0;
+                Workshop.Get = (rel, max, why) => rel == "index.json" ? new[] { (byte)++asked } : plain(rel, max, why);
+                Block(() => Workshop.Load(d.Home, new[] { a }), "a list that doesn't match its signature is refused");
+                Is(asked == 2, "it's fetched twice at most");
+                Workshop.Get = plain;
                 Publish(499, packItem);
                 Block(() => Workshop.Load(d.Home, new[] { a }), "an older catalog than one seen is refused");
                 c = Publish(501, packItem, lib, addonV1, future);
@@ -839,15 +326,34 @@ namespace KeroseneSetup
                       "an item for a newer Kerosene is refused");
                 Is(Workshop.Incompatible(c.Find("test-lib"), "0.13.1-alpha") != null, "the Workshop needs Kerosene 0.13.5");
                 CheckPorted(d, release, a, packItem, lib);
-                var browser = new Wizard(d, true);
-                Is(!Workshop.Records(other).ContainsKey("test-lib"), "the browser's copy starts without the library");
-                browser.CheckWorkshop(other, c);
-                browser.Close();
             }
             finally
             {
                 Workshop.Get = get;
             }
+        }
+
+        // What's new, read from the notes of a release.
+        static void CheckNews()
+        {
+            var own = News.BuiltIn();
+            Is(own != null && own.version == Release.Bundled && own.on != null && own.items.Length > 0 && own.items.All(i => i.few.Length <= 47),
+               "the built in release has news: its notes are in src/News.md");
+            var n = News.Read("1.2.3", "2026-12-25T08:31:06Z", "**Lead.**\r\n\r\n## \u2728 Highlights\r\n\r\n### \U0001F4FB KERO Radio\r\n*Vehicle > KERO Radio* (EXP)\r\n\r\n" +
+                "- **Your own songs**: drop them in `mods\\Kerosene`. By [me](https://x.y/z) ([#1](https://x.y/1), [#2](u)), asked for in [#3](u) and [#4](u)\r\n- More\r\n\r\n### Bare\r\n*Player*\r\n\r\nJust a sentence.\r\n" +
+                "## \U0001F195 Also new\r\n- **My Plate** (*Spawner > Cars*): up to 8 letters\r\n- **Heal** ([#5](u)) and **Shoeless** ([#6](u)). Both by [me](u)\r\n- **Noclip keys**: `.` and `,` work\r\n- Plain one\r\n## Fixed\r\n- **Nothing**\r\n");
+            var a = n.items;
+            Is(n.on == "2026-12-25" && a.Length == 2 && a[0].name == "KERO Radio" && a[0].place == "Vehicle > KERO Radio" && a[0].few == "Your own songs" &&
+                   String.Join("|", a[0].lines) == "Your own songs: drop them in mods\\Kerosene. By me|More" && a[1].place == "Player" && a[1].lines.Single() == "Just a sentence." && a[1].few == "Just a sentence",
+               "news: headings, places, lines and links");
+            a = n.more;
+            Is(String.Join("|", a.Select(i => i.name + "/" + i.place + "/" + String.Join(" ", i.lines))) ==
+                   "My Plate/Spawner > Cars/Up to 8 letters|Heal//Heal and Shoeless. Both by me|Noclip keys//. and , work|Plain one//", "news: lines without headings");
+            Is(News.Read("1.2.3", null, null).items.Length == 0 && News.Read("1.2.3", "?", "## Highlights\n").items.Length == 0 && News.Read("1.2.3", "", "Hello\n## Fixed\n- x").items.Length == 0 &&
+                   News.Read("1.2.3", "", "## Also new\n- x").items.Length == 1 && News.Read("1.2.3", "", "## Highlights\n" + new string('*', 100000)).items.Length == 0,
+               "news: other notes give less or nothing, never an error");
+            Is(News.Cut("Korean, and the whole menu in all of them", 34) == "Korean, and the whole menu in all…" && News.Cut("Your own plate stays, and it comes off again", 34) == "Your own plate stays…" &&
+                   News.Cut(new string('x', 50), 10).Length == 10, "news: long names end at a comma or a word");
         }
 
         // A newer release than the one built in, served as GitHub serves them, with a file the built in one doesn't have.
@@ -894,7 +400,14 @@ namespace KeroseneSetup
                 var latest = Release.Latest();
                 Is(latest.Tag == tag && latest.Payload("larp").Data.ContainsKey(@"Kerosene\locales\xx-XX.ini"),
                    "a newer release is fetched and checked");
+                Is(latest.News.version == tag && latest.News.items.Length == 0, "a release without notes has no news");
+                answer = meta(tag).Replace("\"assets\"", "\"published_at\":\"2027-01-02T23:30:00Z\",\"body\":\"## Highlights\\r\\n### One\\r\\n- **Two** three\",\"assets\"");
+                latest = Release.Latest();
+                Is(latest.News.on == "2027-01-02" && latest.News.items.Single().name == "One", "a newer release brings its own news");
+                answer = meta(Release.Bundled).Replace("\"assets\"", "\"body\":\"## Highlights\\n### Changed later\",\"assets\"");
+                Is(Release.Latest().News.items.Single().name == "Changed later", "notes changed after the release count for the one built in too");
                 answer = meta("0.13.5-alpha");
+                Is(Release.Latest().News.items.Length > 0 && Release.Latest().News.version == Release.Bundled, "the one built in keeps its news");
                 Is(Release.Latest().Tag == Release.Bundled, "an older release never replaces the one built in");
                 answer = meta(tag).Replace("sha256:", "sha256:0");
                 Block(() => Release.Latest(), "a release whose checksums disagree is refused");
@@ -917,10 +430,12 @@ namespace KeroseneSetup
                     return name == "latest" ? Files.Utf8.GetBytes(answer)
                            : name.EndsWith("SHA256SUMS.txt") ? Files.Utf8.GetBytes(sums) : files[name];
                 };
-                var ui = new Wizard(d, true);
-                ui.CheckLatest(d.Identify(FileAt(@"latest\bin\larp-latest-fixture.exe")), tag,
-                               () => files["Kerosene-" + tag + "-larp.zip"] = new byte[] { 1 });
-                ui.Close();
+                var broken = Release.Latest();
+                files["Kerosene-" + tag + "-larp.zip"] = new byte[] { 1 };
+                var late = d.Identify(FileAt(@"latest\bin\larp-latest-fixture.exe"));
+                Block(() => new Plan(d.Home, broken, Mode.Install, new[] { late }, none, true), "a latest release that fails its checksum is refused");
+                Is(!late.Installed && new Plan(d.Home, new Release(), Mode.Install, new[] { late }, none, true).Batch.Changes.Count > 0,
+                   "and the built in one can go in instead");
             }
             finally
             {
@@ -984,10 +499,6 @@ namespace KeroseneSetup
             Is(d.Identify(FileAt(@"stray\target\release\deps\vodka.exe")) == null, "deps alone isn't an emulator");
             Is(d.All(data).Count == 13 && d.All(deps).Count == 1 && d.All(Path.Combine(root, "game")).Count == 0,
                "picking the launcher's folder finds all its emulators");
-
-            var home = new Wizard(d, true);
-            home.CheckAmericas(data);
-            home.Close();
 
             // Building from source again makes the build the one that starts, and Vodka reads the release's mods first.
             FileAt(@"al\vodka\.al-release.txt", "exe=vodka.exe\r\nactive=0\r\n");
@@ -1092,7 +603,7 @@ namespace KeroseneSetup
             {
                 var good = SelfUpdate.Newer();
                 Is(good.Version == version && good.Download().Length == next.Length, "a newer installer is found and checked");
-                foreach (string same in new[] { Wizard.SetupVersion, "0.9.9" })
+                foreach (string same in new[] { App.SetupVersion, "0.9.9" })
                 {
                     tag = "v" + same;
                     Is(SelfUpdate.Newer() == null, "installer " + same + " isn't an update");
@@ -1173,9 +684,6 @@ namespace KeroseneSetup
                        SelfUpdate.Arrived(new[] { "--updated", Guid.NewGuid().ToString("N") }),
                    "only an update's own start counts as one");
 
-                exe = running("window");
-                var ui = new Wizard(new Discovery(Path.Combine(root, "self-ui")), true);
-                ui.CheckSelfUpdate(exe, version, () => listed = new string('2', 64), () => listed = Files.Hash(next));
             }
             finally
             {
@@ -1210,16 +718,17 @@ namespace KeroseneSetup
         {
             var d = new Discovery(Path.Combine(root, "hook"));
             var stock = release.Payload("larp");
-            byte[] dll = stock.Data["ViceHook.dll"], newer = Stamp(dll, 34, 4), loader = Stamp(stock.Loader, 34, 4);
-            Is(HookRelease.VersionOf(dll) == "0.33.0" && HookRelease.VersionOf(newer) == "0.34.4" &&
-                   HookRelease.VersionOf(stock.Loader) == "0.33.0" && HookRelease.VersionOf(new byte[64]) == null &&
+            byte[] dll = stock.Data["ViceHook.dll"], newer = Stamp(dll, 934, 4), loader = Stamp(stock.Loader, 934, 4);
+            string had = HookRelease.VersionOf(dll);
+            Is(Regex.IsMatch(had ?? "", @"^\d+\.\d+\.\d+$") && HookRelease.VersionOf(newer) == "0.934.4" &&
+                   HookRelease.VersionOf(stock.Loader) == had && HookRelease.VersionOf(new byte[64]) == null &&
                    HookRelease.VersionOf(Release.Resource("icon.png")) == null,
                "ViceHook's version is read from the file");
-            string main = "ViceHook-0.34.4-windows-x64.zip", side = "ViceHook-loader-0.34.4-x64.zip";
+            string main = "ViceHook-0.934.4-windows-x64.zip", side = "ViceHook-loader-0.934.4-x64.zip";
             var files = new Dictionary<string, byte[]> { { main, Packed("bin/ViceHook.dll", newer) },
                                                          { side, Packed("xinput1_4.dll", loader) } };
             var sums = files.ToDictionary(f => f.Key, f => Files.Hash(f.Value));
-            string tag = "v0.34.4";
+            string tag = "v0.934.4";
             var fetch = Release.Fetch;
             Release.Fetch = (address, max) =>
             {
@@ -1237,9 +746,8 @@ namespace KeroseneSetup
                 Is(HookRelease.Latest().Check(t) == HookState.Missing, "a missing ViceHook is noticed");
                 Apply(new Plan(d.Home, release, Mode.Install, new[] { t }, none, true));
                 string asi = Files.Digest(t.Asi), settings = Files.Text(t.Settings);
-                var ui = new Wizard(d, true);
-                ui.CheckHook(t, "0.34.4");
-                ui.Close();
+                Is(HookRelease.VersionOf(t.Hook) == had && HookRelease.Latest().Check(t) == HookState.Older, "the one Kerosene came with is older");
+                Plan.UpdateHook(d.Home, t, HookRelease.Latest()).Commit((n, s) => {}, CancellationToken.None);
                 Is(Files.Digest(t.Hook) == Files.Hash(newer) && Files.Digest(t.Loader) == Files.Hash(loader) &&
                        Files.Digest(t.Asi) == asi && Files.Text(t.Settings) == settings,
                    "only ViceHook and its loader change");
@@ -1249,7 +757,7 @@ namespace KeroseneSetup
 
                 // Repairing Kerosene doesn't bring the older one back, and uninstalling still takes the newer one out.
                 var repair = new Plan(d.Home, release, Mode.Repair, new[] { t }, none, true);
-                Is(repair.Batch.Warnings.Count == 0 && repair.Batch.Notes.Any(n => n.StartsWith("Kept ViceHook 0.34.4")),
+                Is(repair.Batch.Warnings.Count == 0 && repair.Batch.Notes.Any(n => n.StartsWith("Kept ViceHook 0.934.4")),
                    "repair keeps a newer ViceHook and says so");
                 Apply(repair);
                 Is(Files.Digest(t.Hook) == Files.Hash(newer) && Files.Digest(t.Loader) == Files.Hash(loader), "repair never downgrades ViceHook");
@@ -1258,7 +766,7 @@ namespace KeroseneSetup
 
                 // Files that aren't the installer's, or aren't ViceHook's.
                 var u = d.Identify(FileAt(@"hooked2\bin\larp-hook-two.exe"));
-                File.WriteAllBytes(FileAt(@"hooked2\mods\ViceHook.dll"), Stamp(dll, 27, 0));
+                File.WriteAllBytes(FileAt(@"hooked2\mods\ViceHook.dll"), Stamp(dll, 1, 0));
                 string foreign = FileAt(@"hooked2\bin\xinput1_4.dll", "another loader");
                 var latest = HookRelease.Latest();
                 Is(latest.Check(u) == HookState.Older, "an older ViceHook is noticed");
@@ -1266,7 +774,7 @@ namespace KeroseneSetup
                 Is(latest.Check(u) == HookState.Current && Files.Text(foreign) == "another loader", "another program's loader is left alone");
                 File.WriteAllText(u.Hook, "custom");
                 Is(latest.Check(u) == HookState.Unknown, "a ViceHook without a version is unknown, not current");
-                File.WriteAllBytes(u.Hook, Stamp(dll, 40, 0));
+                File.WriteAllBytes(u.Hook, Stamp(dll, 940, 0));
                 Is(latest.Check(u) == HookState.Newer, "a newer ViceHook is never downgraded");
 
                 files[main] = Packed("bin/ViceHook.dll", dll);
@@ -1295,9 +803,7 @@ namespace KeroseneSetup
             try
             {
                 Is(!app.Installed && !app.Refresh() && !Directory.Exists(programs), "a download adds nothing by itself");
-                var w = new Wizard(new Discovery(Path.Combine(root, "desk")), true);
-                w.CheckDesktop(app);
-                w.Close();
+                app.Add();
                 Is(Files.Digest(app.Exe) == Files.Digest(source) && !File.Exists(app.Exe + ".new"), "the app is copied and checked");
                 dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
                 dynamic link = shell.CreateShortcut(app.Shortcut);
@@ -1308,20 +814,36 @@ namespace KeroseneSetup
                 Is((string)file.ExtendedProperty("System.AppUserModel.ID") == Desktop.AppId, "the shortcut has the app's own ID");
                 using (var entry = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(app.Uninstall))
                     Is((string)entry.GetValue("DisplayName") == "Kerosene Installer" &&
-                           (string)entry.GetValue("DisplayVersion") == Wizard.SetupVersion &&
+                           (string)entry.GetValue("DisplayVersion") == App.SetupVersion &&
                            (string)entry.GetValue("UninstallString") == "\"" + app.Exe + "\" --uninstall",
                        "Installed apps lists it and can uninstall it");
                 using (var entry = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(app.AppPath))
                     Is((string)entry.GetValue("") == app.Exe, "Windows can start it by name");
                 Is(!app.Refresh(), "the same version changes nothing");
                 using (var more = File.Open(source, FileMode.Append)) more.WriteByte(0);
-                Is(app.Refresh() && Files.Digest(app.Exe) == Files.Digest(source), "opening a newer build updates the app on this PC");
+                Is(!app.Same && !app.Refresh() && Files.Digest(app.Exe) != Files.Digest(source), "a build that isn't signed changes nothing by itself");
+                app.Publisher = f => f == source ? "A" : "B";
+                Is(!app.Refresh(), "nor does another publisher's");
+                app.Publisher = f => f == source ? "A" : null;
+                dynamic old = shell.CreateShortcut(app.Shortcut);
+                old.TargetPath = Path.Combine(root, "gone.exe");
+                old.Description = "What 1.5.0 said";
+                old.Save();
+                Desktop.Replaced = null;
+                Is(app.Refresh() && app.Same && Files.Digest(app.Exe) == Files.Digest(source), "opening a newer build updates the app on this PC");
+                link = shell.CreateShortcut(app.Shortcut);
+                Is(Files.CI.Equals((string)link.TargetPath, app.Exe) && (string)link.Description == App.AppAbout && Directory.GetFiles(start).Length == 1 && Desktop.Replaced == App.SetupVersion,
+                   "its one shortcut opens the new one, and the app can say what it replaced");
+                File.WriteAllText(app.Exe, "broken");
+                Is(app.Refresh() && app.Same, "a broken copy is replaced");
                 var self = new Desktop(programs, start, key, app.Exe);
                 Is(self.Running && !self.Refresh(), "the app knows when it's the one on this PC");
                 using (var entry = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(app.Uninstall, true)) entry.SetValue("DisplayVersion", "0.9.0");
                 Is(self.Refresh() && !self.Refresh(), "after updating itself, Installed apps shows the new version");
                 FileAt(@"A & B (100%) Programs\Kerosene Installer\mine.txt", "keep");
+                FileAt(@"A & B (100%) Programs\Kerosene Installer\Kerosene-Installer.exe.old", "left");
                 using (var after = app.Remove()) Is(after.WaitForExit(20000), "uninstall finishes");
+                Is(!File.Exists(app.Exe + ".old"), "with what an update left");
                 Is(!File.Exists(app.Exe) && !File.Exists(app.Shortcut) && File.Exists(Path.Combine(app.Folder, "mine.txt")) &&
                        Microsoft.Win32.Registry.CurrentUser.OpenSubKey(app.Uninstall) == null &&
                        Microsoft.Win32.Registry.CurrentUser.OpenSubKey(app.AppPath) == null,
@@ -1427,9 +949,6 @@ namespace KeroseneSetup
             FileAt(@"badtheme\run.exe", "MZ");
             Block(() => Dropped.Open(Path.Combine(root, "badtheme")), "themes hold no programs");
             Block(() => Dropped.Open(FileAt(@"nothing\notes.txt", "hello")), "neither an addon nor a theme");
-            var w = new Wizard(d, true);
-            w.CheckViews(a, one, neon);
-            w.Close();
             Apply(p);
             Is(targets.All(t => t.Version == release.Tag && File.Exists(t.Hook) && File.Exists(t.Loader)),
                "batch install and version readback");
@@ -1463,8 +982,10 @@ namespace KeroseneSetup
             a.Refresh();
             Is(new Plan(d.Home, release, Mode.Install, single, none, null).Batch.Warnings.Count > 0,
                "custom build warning");
-            Block(() => new Plan(d.Home, release, Mode.Remove, single, none, null),
-                  "do not uninstall custom build");
+            var custom = new Plan(d.Home, release, Mode.Remove, single, none, null).Batch;
+            Is(custom.Changes.Any(c => c.Path == a.Asi && c.Before != null && c.After == null) && custom.Changes.All(c => c.Path != a.Settings && c.Path != a.Hook) &&
+                   custom.Warnings.Count == 0,
+               "a custom build can be uninstalled");
             File.WriteAllText(a.Asi, "KEROSENE-VERSION:0.13.1-alpha:");
             Apply(new Plan(d.Home, release, Mode.Update, single, none, null));
             Is(a.Version == release.Tag && Files.Text(save) == "mine", "upgrade keeps personal files");
@@ -1552,18 +1073,8 @@ namespace KeroseneSetup
             {
             }
             Is(Files.Text(mod) == "external edit", "preserve edits made during review");
+            CheckNews();
             NewerRelease(d);
-            var navigation = new Wizard(d, true);
-            navigation.CheckNavigation(FileAt(@"navigation\bin\larp-nav-fixture.exe"));
-            navigation.Close();
-            var ui = new Wizard(d, true);
-            ui.CheckFlow(d.Identify(FileAt(@"ui\bin\larp-setup-ui.exe")), one);
-            ui.Close();
-            K.ForceContrast = true;
-            var contrast = new Wizard(d, true);
-            contrast.CheckContrast(d.Identify(FileAt(@"contrast\bin\larp-contrast.exe")));
-            contrast.Close();
-            K.ForceContrast = false;
         }
         [STAThread]
         public static int Main(string[] args)
@@ -1576,30 +1087,14 @@ namespace KeroseneSetup
                     Console.WriteLine(Release.Latest().Tag);
                     return 0;
                 }
-                if (args.SequenceEqual(new[] { "--pictures" }))
-                {
-                    SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
-                    var d = new Discovery(Path.Combine(root, "Local"));
-                    var larp = d.Identify(FileAt(@"LARP\bin\larp-picture-fixture.exe"));
-                    var vodka = d.Identify(FileAt(@"Vodka\vodka.exe"));
-                    var nerr = d.Identify(FileAt(@"Nerr\runtime\bin\larp.exe"));
-                    FileAt(vodka.Asi.Substring(root.Length + 1), "KEROSENE-VERSION:0.14.2-alpha:");
-                    FileAt(nerr.Asi.Substring(root.Length + 1), "KEROSENE-VERSION:" + Release.Bundled + ":");
-                    vodka.Refresh();
-                    nerr.Refresh();
-                    var show = new Wizard(d, true);
-                    show.Pictures(new[] { larp, vodka, nerr }, larp, root);
-                    show.Close();
-                    return 0;
-                }
-                if (args.SequenceEqual(new[] { "--installer-check" }))
+                if (args.SequenceEqual(new[] { "--app-check" }))
                 {
                     // The published installer, for real: found, downloaded, checked, put in place of a copy and started. This
                     // holds the installer's own lock, so the new version says it runs and then waits, and no window opens.
                     System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
                     var latest = SelfUpdate.Latest();
                     var bytes = latest.Download();
-                    string folder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "installer-check"), exe = Path.Combine(folder, Desktop.FileName);
+                    string folder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "app-check"), exe = Path.Combine(folder, Desktop.FileName);
                     Directory.CreateDirectory(folder);
                     using (var gate = new Mutex(false, @"Local\KeroseneSetup-Desktop"))
                     {
@@ -1638,7 +1133,6 @@ namespace KeroseneSetup
                         Console.WriteLine(t.Name + "  " + (t.Version ?? "fresh") + "  " + t.Key);
                     return 0;
                 }
-                SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
                 // Build.ps1 runs parts of this side by side: "--main", and "--launchers" with the names of some.
                 if (!args.Contains("--launchers"))
                     Run();

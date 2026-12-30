@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Kerosene Installer gallery</title>
+<style id="app-css">/*APP*/</style>
+<link rel="stylesheet" href="gallery.css">
+</head>
+<body class="g">
+<header class="g-head"><img src="logo.png" width="520" height="137" alt="Kerosene"><h1>Gallery</h1><p class="muted" id="g-sum"></p></header>
+<div class="g-bar"><nav id="g-nav" aria-label="Sections"></nav>
+ <label>Window<select class="field" id="g-size"><option value="1104x712">Normal</option><option value="1920x1040">Large</option><option value="720x520">Small</option><option value="420x760">Narrow</option></select></label>
+ <label>Text<select class="field" id="g-text"><option value="0">100%</option><option value="1">125%</option><option value="2">150%</option><option value="3">200%</option></select></label></div>
+<main id="g-main"></main>
+<dialog id="g-view" aria-labelledby="g-title"><div class="g-top"><div><b id="g-title"></b><span class="muted" id="g-note"></span></div><button class="b" id="g-prev">Previous</button><button class="b" id="g-next">Next</button><button class="b main" id="g-close">Close</button></div><div class="g-stage"></div></dialog>
+<script>const SHELL=/*SHELL*/;</script>
+<script src="core.js"></script>
+<script src="pages.js"></script>
+<script src="states.js"></script>
+<script src="gallery.js"></script>
+</body>
+</html>

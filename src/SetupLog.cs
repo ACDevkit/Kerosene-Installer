@@ -60,7 +60,7 @@ namespace KeroseneSetup
                     // One handle for the whole session, on a new file: never appended to an existing one.
                     output = new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
                     path = file;
-                    Append("setup.start version=" + Wizard.SetupVersion + " kerosene=" + Release.Bundled +
+                    Append("setup.start version=" + App.SetupVersion + " kerosene=" + Release.Bundled +
                            " windows=" + Environment.OSVersion.Version);
                 }
                 catch (Exception)

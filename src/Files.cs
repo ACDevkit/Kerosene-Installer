@@ -38,7 +38,7 @@ namespace KeroseneSetup
                 try
                 {
                     Require((File.GetAttributes(p) & FileAttributes.ReparsePoint) == 0,
-                            "The installer won't follow a link or junction. Choose its actual folder.\n" + p);
+                            "The app won't follow a link or junction. Choose its actual folder.\n" + p);
                 }
                 catch (FileNotFoundException)
                 {
@@ -64,7 +64,7 @@ namespace KeroseneSetup
             return dest;
         }
 
-        public static byte[] Read(Stream input, int limit)
+        public static byte[] Read(Stream input, int limit, Action<long, long> heard = null, long all = 0)
         {
             using (var buf = new MemoryStream())
             {
@@ -74,6 +74,8 @@ namespace KeroseneSetup
                 {
                     Require(buf.Length + n <= limit, "File exceeds the size limit.");
                     buf.Write(part, 0, n);
+                    if (heard != null)
+                        heard(buf.Length, all);
                 }
                 return buf.ToArray();
             }
@@ -127,6 +129,29 @@ namespace KeroseneSetup
             }
             return false;
         }
+
+        // Whether both of these are in it, in any case.
+        public static bool HasBoth(string path, string one, string other)
+        {
+            NoLinks(path);
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                byte[] block = new byte[1 << 20];
+                string previous = "";
+                bool first = false, second = false;
+                int n, keep = Math.Max(one.Length, other.Length);
+                while ((n = stream.Read(block, 0, block.Length)) > 0)
+                {
+                    string current = previous + Encoding.ASCII.GetString(block, 0, n);
+                    first = first || current.IndexOf(one, StringComparison.OrdinalIgnoreCase) >= 0;
+                    second = second || current.IndexOf(other, StringComparison.OrdinalIgnoreCase) >= 0;
+                    if (first && second)
+                        return true;
+                    previous = current.Substring(Math.Max(0, current.Length - keep));
+                }
+            }
+            return false;
+        }
     }
 
     sealed class Change
@@ -144,6 +169,7 @@ namespace KeroseneSetup
         public readonly List<Change> Changes = new List<Change>();
         public readonly List<string> Warnings = new List<string>();
         public readonly List<string> Notes = new List<string>();
+        public readonly List<string> Stuck = new List<string>();  // what a roll back couldn't put back
         public readonly string Backup;
         public Batch(string setupHome)
         {
@@ -187,7 +213,7 @@ namespace KeroseneSetup
             if (before != null)
             {
                 Files.Require((File.GetAttributes(path) & FileAttributes.ReadOnly) == 0,
-                              "Read-only file:\n" + path);
+                              "This file is read-only. Right-click it, choose Properties and untick Read-only, then try again:\n" + path);
                 long length = 0;
                 Patiently(() =>
                 {
@@ -201,7 +227,8 @@ namespace KeroseneSetup
 
         // Antivirus and indexers open new files for a moment to scan them. A sharing or lock violation from one of them
         // is retried for up to about four seconds; any other error, or one that lasts, goes on to roll back.
-        internal static void Patiently(Action io)
+        // A program that has only just closed is denied for a moment, not in use: closing says to wait for that too.
+        internal static void Patiently(Action io, bool closing = false)
         {
             for (int attempt = 0;; attempt++)
             {
@@ -216,11 +243,16 @@ namespace KeroseneSetup
                     if (attempt >= 15 || (code != 32 && code != 33))
                         throw;
                 }
+                catch (UnauthorizedAccessException)
+                {
+                    if (attempt >= 15 || !closing)
+                        throw;
+                }
                 Thread.Sleep(40 + attempt * 30);
             }
         }
 
-        static void Replace(string path, byte[] bytes, string expected)
+        internal static void Replace(string path, byte[] bytes, string expected)
         {
             Files.NoLinks(path);
             Files.Require(Files.Digest(path) == expected, "The file changed. Review again:\n" + path);
@@ -321,6 +353,7 @@ namespace KeroseneSetup
                         failed.Add(c.Path);
                     }
                 }
+                Stuck.AddRange(failed);
                 SetupLog.Write("game.rollback unresolved=" + failed.Count);
                 throw new IOException(problem.Message +
                                           (failed.Count == 0

@@ -14,9 +14,15 @@ namespace KeroseneSetup
     {
         // The first release that knows Nerr 7, DarlingLucia and Tequila, and the keys of VIctory - Bogdy.
         public const string NewLaunchers = "0.15.0-alpha";
-        public const string Bundled = "0.15.0-alpha";
+        // And the first that knows Coroq, Suspect, Leila, clancy-larp, Mandy, vcrr, Kestrel Next and ReVIve.
+        public const string MoreLaunchers = "0.15.5-alpha";
+        // The release that's built in, for installing offline. Build.ps1 reads it and both hashes below from here, and
+        // tools\bundle_kerosene.ps1 changes them.
+        public const string Bundled = "0.15.5-alpha";
         public const string Project = "https://github.com/ACDevkit/Kerosene/releases";
         public readonly string Tag;
+        // What's new in it, from its own notes.
+        public readonly News News;
         readonly Dictionary<string, string> hashes = new Dictionary<string, string>();
         readonly Dictionary<string, Package> cache = new Dictionary<string, Package>();
 
@@ -46,24 +52,32 @@ namespace KeroseneSetup
                        : cmp;
         }
 
-        public Release()
+        public Release() : this((News)null) {}
+
+        // The one that's built in. Its notes may have been changed on GitHub since.
+        Release(News news)
         {
             Tag = Bundled;
-            hashes.Add("larp", "480609eb6048bfa68319c38ed4b0310e8ff0346d68ae27d82520bc67fb3f90bc");
-            hashes.Add("victory-darner", "81c969857d45c5081376b77d2fdc1965701e415bd3a9864126dd71951efe7224");
+            News = news ?? News.BuiltIn();
+            hashes.Add("larp", "d8c1159554286f4cb423ab3f9dc8732b1d1e8a0ceef175598af71cc74eb6534f");
+            hashes.Add("victory-darner", "602a640a27c4ccfacbbb2aa9e0bfa9a93eae3d27cae3893f09a11299175d25a2");
         }
 
         public static byte[] Resource(string name)
         {
             using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
             {
-                Files.Require(s != null, "Missing installer resource: " + name);
+                Files.Require(s != null, "Missing app resource: " + name);
                 return Files.Read(s, 64 * 1024 * 1024);
             }
         }
 
         // How releases are fetched: GitHub over HTTPS only. Tests serve their own.
         internal static Func<string, int, byte[]> Fetch = (address, max) => Get(address, max);
+
+        // Bytes so far and in all, for whoever downloads on this thread. It stops the download by throwing.
+        [ThreadStatic]
+        internal static Action<long, long> Heard;
 
         // Public release metadata and Workshop files only. No token, folder names or machine identifiers.
         internal static byte[] Get(string address, int max, string purpose = "release")
@@ -79,7 +93,7 @@ namespace KeroseneSetup
                               "Unexpected download host.");
                 var req = (HttpWebRequest)WebRequest.Create(uri);
                 req.AllowAutoRedirect = false;
-                req.UserAgent = "Kerosene-Installer/" + Wizard.SetupVersion + " (" + purpose + ")";
+                req.UserAgent = "Kerosene-Installer/" + App.SetupVersion + " (" + purpose + ")";
                 req.Timeout = 22000;
                 req.ReadWriteTimeout = 22000;
                 using (var response = (HttpWebResponse)req.GetResponse())
@@ -91,7 +105,7 @@ namespace KeroseneSetup
                     }
                     Files.Require(response.StatusCode == HttpStatusCode.OK && response.ContentLength <= max,
                                   "Release download unavailable or too large.");
-                    using (var s = response.GetResponseStream()) return Files.Read(s, max);
+                    using (var s = response.GetResponseStream()) return Files.Read(s, max, Heard, response.ContentLength);
                 }
             }
             throw new IOException("Unexpected redirect chain.");
@@ -100,6 +114,8 @@ namespace KeroseneSetup
         public sealed class Meta
         {
             public string tag_name { get; set; }
+            public string body { get; set; }
+            public string published_at { get; set; }
             public Asset[] assets { get; set; }
         }
         public sealed class Asset
@@ -119,6 +135,8 @@ namespace KeroseneSetup
             Files.Require(meta != null && meta.tag_name != null && meta.tag_name.StartsWith("v") &&
                               Valid(meta.tag_name.Substring(1)),
                           "Unknown Kerosene release format.");
+            if (meta.tag_name == "v" + Bundled && !String.IsNullOrEmpty(meta.body))
+                return new Release(News.Read(Bundled, meta.published_at, meta.body));
             if (Compare(meta.tag_name.Substring(1), Bundled) <= 0)
                 return new Release();
             return new Release(meta);
@@ -127,6 +145,7 @@ namespace KeroseneSetup
         internal Release(Meta meta)
         {
             Tag = meta.tag_name.Substring(1);
+            News = News.Read(Tag, meta.published_at, meta.body);
             var manifest = Files.Utf8.GetString(Fetch(Url("SHA256SUMS.txt"), 32768));
             foreach (string family in new[] { "larp", "victory-darner" })
             {
@@ -201,7 +220,7 @@ namespace KeroseneSetup
                     path = path.Substring(5);
                     Files.Require(
                         !path.Contains("\\") && Known(path),
-                        "Unexpected release file. Use the latest official installer.\n" + path);
+                        "Unexpected release file. Use the latest official version of this app.\n" + path);
                     Data.Add(path.Replace('/', '\\'), data);
                 }
             }

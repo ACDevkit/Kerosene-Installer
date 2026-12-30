@@ -1,189 +1,218 @@
 # Using Kerosene Installer
 
-Kerosene Installer sets up [Kerosene](https://github.com/ACDevkit/Kerosene) and ViceHook for GTA VI offline story mode. It also adds addons and themes to a copy you already have, and updates, repairs or removes Kerosene. It looks up the latest Kerosene release each time it opens and installs that one. Both official packages of a recent release are built in too, so a fresh install also works offline.
+Kerosene Installer installs [Kerosene](https://github.com/ACDevkit/Kerosene) and ViceHook for GTA VI offline story mode, keeps them up to date, adds mods, backs up your saves and starts your game.
 
-The installer runs as your Windows user, with no administrator prompt. It needs Windows 10 or 11 (x64) and .NET Framework 4.8, which Windows already includes.
+![Home: the version of Kerosene, whether it's up to date, and your emulators](preview.webp)
 
-To try the installer without touching your PC, open `Kerosene-Installer.html` in a browser. It runs the same flow on example folders, and **Scenarios** shows updates, repairs, a running game, a loader conflict and an interrupted install.
+**On this page:** [Get it](#get-it) · [Your emulators](#your-emulators) · [Install and update](#install-and-update) · [Play](#play) · [Mods](#mods) · [Saves](#saves) · [Settings](#settings) · [Keyboard and controller](#keyboard-and-controller) · [The app itself](#the-app-itself) · [If something goes wrong](#if-something-goes-wrong)
 
-![Kerosene Installer's first page: the emulators found on this PC and what to do next](preview.png)
+## Get it
 
-The sidebar shows real panels of Kerosene's menu drifting slowly, like the Workshop's header on kerosene.gg. They stop when Windows' **Show animations** setting is off, and while the installer is in the background or busy.
+Download `Kerosene-Installer.exe` from [the latest release](https://github.com/ACDevkit/Kerosene-Installer/releases/latest) and open it. That one file is the whole app, and it runs from any folder.
 
-## Check your download
+- **It needs** Windows 10 or 11 (x64), .NET Framework 4.8, which Windows already includes, and Microsoft Edge WebView2, which most PCs have. If WebView2 is missing, the app says so and links to it.
+- **No administrator rights.** It runs as your own Windows user.
+- **On Linux,** use `install.sh` from the [Kerosene release](https://github.com/ACDevkit/Kerosene/releases/latest).
 
-The EXE is signed: right-click it and choose **Properties > Digital Signatures**. Windows can still show a warning while a release is new.
-
-Each release also has a file of SHA-256 checksums. In PowerShell, compare it with:
+**Check your download.** The EXE is signed: right-click it and choose **Properties > Digital Signatures**. Windows can still show a warning while a release is new. Each release also has a file of SHA-256 checksums, to compare with:
 
 ```powershell
 Get-FileHash .\Kerosene-Installer.exe
 ```
 
-## What it connects to
+**What it connects to.** GitHub, for the latest Kerosene, ViceHook and Kerosene Installer. kerosene.gg, when you open Mods. It sends nothing about you or your PC beyond the request itself, and has no telemetry. Links, such as Discord or Ko-fi, open in your browser, and only when you press them.
 
-- **GitHub**, for the latest Kerosene, ViceHook and Kerosene Installer releases.
-- **kerosene.gg**, only when you open the Workshop.
+## Your emulators
 
-It sends nothing about you or your PC beyond the request itself, and has no telemetry.
+![Emulators: each one found, its version of Kerosene and what you can do](guide-emulators.webp)
 
-## Keep it as an app
+The app searches every drive when it opens, wherever you keep your emulators and whatever their folders are called. It only looks at names, and reads the few files that tell it which emulator it found. It knows [about 60](BUILDS.md).
 
-The EXE works on its own, from any folder. The first time you open it, it also offers to stay on your PC. Choose **Add to Start menu**, or do it later from **Help**, and it becomes a normal Windows app:
+- **Yours is missing?** Press **Add a folder** and pick the folder you start the game from. You can paste a path in that window. A portable Americas Launcher adds all its emulators.
+- **Options** opens an emulator's own page, with everything you can do with it: mods, Kerosene's settings, repair, its launcher and folders, and uninstall. Below that are its folders, versions, menu key and how long you played.
+- **From Home or Play,** press the sliders on an emulator's tile, or press the tile you've already chosen again.
+- **Many emulators?** With more than 8 there's a search on top. The ones with an update come first.
+- **Make this my emulator** picks the one that Play, Mods and the bar at the bottom are about. Pressing its tile does the same.
 
-- it's in the Start menu, so Windows Search finds it when you type "Kerosene", and you can pin it;
-- it's in **Settings > Apps > Installed apps**, where you uninstall it. Kerosene stays in your emulators, and the installer's backups stay too.
+![An emulator's options: mods, settings, repair, folders and uninstall](guide-options.webp)
 
-It's copied to `%LOCALAPPDATA%\Programs\Kerosene Installer`, for your account only and with no administrator prompt. You can delete the download afterwards. Opening a newer download also updates the app on your PC.
+Kerosene goes into all of these, with their native and their classic engine:
 
-The installer is for Windows only. On Linux, use `install.sh` from the [Kerosene release](https://github.com/ACDevkit/Kerosene/releases/latest).
+- LARP and its variants, VODKA, VODKA-RDNA, Vodka Continued, Tequila and Nerr
+- MiniXS, SHADDER, SHADDER Native, Bandaid, Darner and DarlingLucia
+- Coroq, Suspect, Leila, Clancy, Mandy, VCRR, Kestrel Next and ReVIve
+- the VIctory family: VIctory, Foxhound, Ocean Drive, VIctory - Bogdy
 
-## Keep the installer up to date
-
-When a newer Kerosene Installer is out, a download icon appears beside **?** at the top of the window. Nothing pops up, and nothing is downloaded until you choose it. **Update and restart** then does the rest:
-
-1. It downloads the new version from [this repository's releases](https://github.com/ACDevkit/Kerosene-Installer/releases).
-2. It checks the file against the release's published SHA-256 and GitHub's own digest. If your copy is signed, the new one has to be signed by the same publisher.
-3. It puts the new version in the old one's place, wherever you keep the EXE, and opens it.
-
-The old version is kept until the new one says it's running. If the new one doesn't start, the old one goes back and the installer says so. If GitHub can't be reached when the installer opens, nothing is shown.
-
-## Install
-
-1. Close the game and your emulator.
-2. Run `Kerosene-Installer.exe`. The first page, **Your emulators**, lists every emulator the installer found and where each stands. Open one to see its folder, version, key and Workshop items, and everything you can do with it.
-3. Choose **Install** on an emulator's row, or **Install Kerosene** to set up several at once, and accept the licences.
-4. Pick one or more emulators. If yours is missing, paste its folder or choose **Browse…** and pick the folder you start the game from.
-5. Add addons or themes if you like, and choose whether Kerosene checks for updates.
-6. Check the review: what the installer does to each emulator, every warning, and the full list of files. Then choose **Install**.
-7. Start the game as usual. The last page shows the key for each emulator. For LARP and VODKA it's **F4**. On a controller, press **RB** and **D-pad left** together (PlayStation: **R1** and **Left**).
-
-A copy that already has Kerosene is updated or repaired instead, and the button says so. If you play a custom build of `Kerosene.asi`, back it up first. The installer puts in the official release and warns before replacing a build it doesn't recognise.
-
-The installer recognises:
-- LARP and its common variants, VODKA, VODKA-RDNA, Vodka Continued, Tequila and Nerr;
-- MiniXS, SHADDER, bandaid, Darner and DarlingLucia;
-- the VIctory family (VIctory, foxhound, Ocean Drive, VIctory - Bogdy).
+Most other forks of LARP, VODKA and VIctory can have it too. The review says when Kerosene hasn't been tried with one, and the message at the start of the game names the menu's key. An emulator that Kerosene can't go into can still be started from the app.
 
 ### Launchers with a switch of their own
 
-Some launchers load Kerosene only when their own settings say so. The installer changes that one setting, backs the file up first, and the review lists it. Close the launcher before you start: one that's running would write its old settings back.
+Some launchers load Kerosene only when their own settings say so. The app changes that one setting, backs the file up first, and lists it in the review. Close the launcher before you start: one that's running would write its old settings back.
 
 | Launcher | Where Kerosene goes | What's switched on | Menu key |
 | --- | --- | --- | --- |
 | Nerr 7 | `runtime\kerosene` | `trainer = kerosene` in `runtime\options.ini` | **F11** |
 | SHADDER 12 | `engine\mods`, and `engine\mods-optional`, which its launcher copies from | Its Mod Menu, in `shadder-v12.ini`. This turns worldsmith off. | **F4** |
 | DarlingLucia | `Mods` in its data folder | `allowNativeMods` in `launcher-settings.json` | **F9** |
+| SHADDER Native | the same two folders, for both of its engines | The same, in `shadder-native.ini` | **F4** |
+| Darner | `%LOCALAPPDATA%\darner\mods` | Mods, in `darner-settings.txt` | **F6** |
+| Coroq | `%LOCALAPPDATA%\Coroq\kerosene` | ViceHook, as a script hook in `%APPDATA%\Coroq\settings` | **F7** |
 
-- **DarlingLucia** makes its settings when it first starts. If the last page says there's one more step, start it once, close it, and choose **Repair**.
-- **Coming from Nerr 6:** your settings move along to Nerr 7's folder. The older Kerosene and its loader are taken out, because Nerr 7 doesn't start with them there.
-- **Darner** loads mods from `%LOCALAPPDATA%\darner\mods`, also when you picked another home folder. A Kerosene beside `darner.exe` runs before that one, so the installer updates both.
-- **Nerr 7, DarlingLucia and Tequila** need Kerosene 0.15.0 or newer. That one is built into the installer.
+- **DarlingLucia and Coroq** make their settings when they first start. If the result says there's one more step, start it once, close it, and choose **Repair Kerosene**.
+- **Coming from Nerr 6:** your settings move along to Nerr 7. The older Kerosene and its loader are taken out, because Nerr 7 doesn't start with them there. On Nerr 6 and older, turn off its own DLL/ASI loader so plugins don't load twice.
+- **Darner:** a Kerosene beside `darner.exe` runs before the one in its mods folder, so both are updated. One in a folder that Darner no longer loads from is moved over.
+- **VIctory - Bogdy** comes with Bogdy Menu, which uses the same keys. The app asks before turning it off, and uninstalling Kerosene turns it back on. The menu key is **F4** there, or still **F2** if installer 1.0.0 put it in.
+- **A Kerosene beside the launcher** of Clancy, Mandy, VCRR, Kestrel Next or ReVIve runs before the one in AppData, so the app looks after that one and updates both. The same goes for one in Leila's `engines` folder.
+- **Suspect and Clancy** use **F6** with their native engine and **F4** with the other. The app shows the key of the one you've chosen there.
+- **Coroq, Suspect, Leila, Clancy, Mandy, VCRR, Kestrel Next and ReVIve** need Kerosene 0.15.5 or newer.
 
 ### With the Americas Launcher
 
-The installer finds the emulators the [Americas Launcher](https://github.com/isaac-btw/AmericasLauncher) manages:
+The app reads the settings of the [Americas Launcher](https://github.com/isaac-btw/AmericasLauncher), so the emulators it manages are found too, also in folders you chose there.
 
-- Vodka and Vodka-RDNA: the release, a build from source, or your own copy linked in the launcher;
-- Original CNF, LarpCity, LARP-AMD, GIMZZY, LARP-More-Better and MiniXS;
-- Darner, ReVIctory, FoxHound, VIctory - SandBar and VIctory - Bogdy;
-- custom runners, when they're one of the emulators above.
+- **Two of the same:** the emulator's page says when the launcher starts it from another folder. Put Kerosene in the one it starts.
+- **Vodka built from source** runs from `target\release`. If you pick the `deps` folder in it, the app uses the right one.
 
-It reads the launcher's settings, so folders you moved or chose there are found too. If a portable launcher isn't found, choose its folder with **Add a folder…** and all its emulators are added.
+## Install and update
 
-- **Vodka built from source** runs from `target\release`. The `vodka.exe` in `target\release\deps` is never started, so Kerosene can't load from there. If you pick `deps`, the installer uses `target\release`.
-- **Two Vodkas:** the emulator's page says when the launcher starts Vodka from another folder. Install Kerosene on the one it starts.
-- **VIctory - Bogdy** comes with Bogdy Menu, which uses the same keys as Kerosene. The installer asks before turning it off, and uninstalling Kerosene turns it back on. Kerosene's menu opens with **F4** there, or still **F2** if installer 1.0.0 put it in. You can change it in the menu's settings.
+The big button at the bottom is always the next step: **Install Kerosene**, **Update Kerosene**, or **Play** when nothing needs doing.
 
-This follows the launcher's source code (3.5.4) and is tested on made-up folders. It hasn't been tried in the game yet.
+1. Close the game and your emulator.
+2. Press **Install Kerosene**, or **Install** beside an emulator.
+3. Look over the review: where it goes, which mods come along, whether Kerosene looks for updates and uses the Workshop, and every file that changes.
+4. If there's something to agree to, it's right above the big button. The first time, that's the licences. Tick it and press **Install**.
 
-For Nerr 6 and older, turn off its own DLL/ASI loader so plugins don't load twice. For Darner, the installer turns on mods in `darner-settings.txt`, and the review lists that change. Kerosene's [install guides](https://github.com/ACDevkit/Kerosene/tree/main/release) cover special cases.
+A review is about the emulator you started from. **More emulators** does the same for more of them at once.
 
-## Addons and themes
-
-Use **Add addons or themes** to keep your menu, settings, ViceHook and loaders as they are and only add to them. You can also add them during an install.
-
-### From the Workshop
-
-**Browse the Workshop** opens the themes and addons listed on [kerosene.gg/workshop](https://kerosene.gg/workshop/): the releases the Kerosene team has checked and that scanned clean for viruses. The installer only contacts kerosene.gg when you open it.
-
-- **Find what you want:** search by name, author or tag, sort by popularity, newest or name, or show only the staff picks.
-- **Each item's page** shows its description and version, what it needs, and whether it suits the copies of Kerosene you picked.
-- **Add, update, remove:** cards show what's already installed and what has an update. You can add, update or remove items, and an addon that needs another addon brings it along.
-- **Theme packs:** pick which look Kerosene starts in.
-
-They're installed exactly as the menu's Workshop does it:
-- **Where they go:** themes in `Kerosene\workshop\themes\<id>`, and an addon's files where its release puts them.
-- **The game's own records:** every file goes in `Kerosene\workshop\installed.json`, so **Main Menu > Workshop** sees them as Workshop installs and keeps them up to date.
-- **Your settings are kept:** a settings file you changed survives updates and removal.
-- **Hand-installed copies:** a copy you put there by hand is replaced only after you approve it, and the Workshop looks after it from then on.
-
-The installer checks everything the way the game does:
-- **The list must be signed** (Ed25519) with kerosene.gg's key, the same key built into Kerosene.
-- **No replayed lists:** a list older than one already seen is refused.
-- **Every file must match:** it's checked against the list's SHA-256 and size.
-- **Unsafe items are left out:** an item with an unsafe path or file type never appears.
-- **Revoked releases are refused.**
-- **Picks are checked again at review:** the installer fetches the list once more and confirms each pick is unchanged and not revoked.
-- **No downgrades:** the installer never installs an older version over a newer one.
-- **No overlapping files:** one Workshop item never takes over another's files, and a local addon never overwrites a Workshop install.
-- **Requirements:** an addon that can't run alongside one already installed is refused. A requirement that's missing or too old is pointed out in the review.
-- **Kept in step with the game:** the verified list is also saved in the game's Workshop cache, and `workshop_sequence` moves up with it, so the menu won't accept an older list later.
-
-### Your own files
-
-Under **Your own**, below the Workshop, drop them on the strip, or choose **Add files…** or **Add folder…**. The installer takes:
-
-- **An addon:** a folder or ZIP with one `.asi` at its top (or in its `mods` folder) and its data in its own folder or in `Kerosene\addons\<id>`, as described in [ADDONS.md](https://github.com/ACDevkit/Kerosene/blob/main/docs/ADDONS.md). A single `.asi` works too.
-- **A theme:**
-  - a theme `.ini`;
-  - a theme folder (`theme.ini` with its pictures, fonts and sounds);
-  - a ZIP from Theme Studio's **Export as Workshop Theme**.
-
-  Themes go to `mods\Kerosene\themes`, where **Settings > Appearance > Theme** finds them. Tick **Start in this theme** on one, and Kerosene opens in it.
-
-You can also put them in folders named `Addons` and `Themes` beside `Kerosene-Installer.exe` and choose **Find nearby**.
-
-What the installer checks:
-- ZIPs are read in memory. Nothing is unpacked until the reviewed changes are written.
-- The installer rejects:
-  - links and paths that leave the folder;
-  - reserved names, such as `ViceHook` or system DLLs;
-  - installer scripts;
-  - a second copy of Kerosene;
-  - anything that isn't an addon's or a theme's file type.
-- **Addons:** up to 16 at once, 64 files and 64 MB each.
-- **Themes:** 64 files and 8 MB each, the Workshop's limits.
-
-Addons are programs that run inside the game with your Windows account's access. The installer shows each plugin's SHA-256 and asks you to confirm you trust it. It can't tell you whether an addon is safe, and it never runs one.
-
-Addon settings you already have are kept. The installer asks before it replaces a plugin or a theme with a different one. Addons added here aren't Workshop installs: the [Workshop](https://github.com/ACDevkit/Kerosene/blob/main/docs/WORKSHOP.md) can take them over later with **Let the Workshop Manage It**.
-
-## Updates and maintenance
+The last page shows the menu key. On a controller, press **RB** and **D-pad left** together (PlayStation: **R1** and **Left**).
 
 | Choice | What it does |
 | --- | --- |
-| Workshop items | Installed, updated or removed as Workshop installs: the menu's Workshop sees them and keeps them up to date. |
-| Check for Kerosene updates | Sets `update_check` in `mods\Kerosene\settings.ini`. Kerosene tells you in game when there's a new version, and you choose when to install it. |
-| The Workshop in the menu | Folded under **Change**. **Turn on the Workshop** sets `workshop_consent` and `workshop_enabled`. **Look for updates when the game starts** sets `workshop_check_start`. **Update themes automatically** sets `workshop_auto_themes`. **Update addons automatically** sets `workshop_auto_addons`, which is off on a new install. Each switch works only when the ones before it are on, and one that can't be used keeps its current value. The installer only writes these together with Kerosene itself. |
-| Start in this theme | Sets `theme_file` to the theme, and `holiday_2026=1` so the holiday edition's one-time Christmas start doesn't replace your choice. |
-| The latest release | Each time it opens, the installer asks GitHub for the latest ACDevkit/Kerosene release and uses it to install, update and repair. If GitHub doesn't answer within a few seconds, it uses the release built in and says so on the first page. |
-| Check for updates, on the first page | Asks GitHub again, for Kerosene and for the installer itself. A release newer than the one built in is downloaded only when you review an install, update or repair. The installer checks it against both the release's checksum list and GitHub's asset digests. |
-| Update | For copies older than the release in use. If it can't be downloaded or fails its checks, the installer offers the one built in. |
-| Repair | Puts back Kerosene's files that are missing or changed, for copies on the release in use. |
-| Check ViceHook, on an emulator's page | Compares its ViceHook with ViceHook's latest release on GitHub. If it's current, the installer says so. If not, it offers to update `ViceHook.dll` and ViceHook's loader, and nothing else: the download is checked against its published checksums, and the old files are backed up. Another program's `xinput1_4.dll` is left alone. Install, update and repair keep a ViceHook that's newer than the one Kerosene comes with. |
-| Uninstall | Removes Kerosene's own files. Your settings, saves, addons and themes stay. It works offline. Without a receipt from the installer, it removes only an unmodified official `Kerosene.asi`. |
+| **Update** | Puts in the newer version. Your settings, saves, addons and themes stay. **Update all** does every emulator at once. |
+| **Repair** | Puts back Kerosene's own files that are missing or were changed. |
+| **Install … over it** | For a copy that doesn't say its version. If you made or got a custom build, keep a copy of it first. |
+| **Check ViceHook** | Compares ViceHook with its latest release and offers to replace only that. A newer or custom one is never replaced without asking. |
+| **Uninstall** | Removes Kerosene's own files. Your settings, saves, addons and themes stay. It works for every copy, also one you put in by hand or changed, and backs it up first. |
 
-If the emulators you pick have different update settings, the switch shows a dash and each one keeps its own setting. The installer adds no scheduled task or service, and doesn't sign you up for the Workshop.
+- **Always the latest.** The app asks GitHub for the newest Kerosene when it opens, and checks the download against the release's checksums and GitHub's own. Without a connection, it uses the version built in.
+- **Nothing is half done.** Every file is checked after it's written. If you cancel or something fails, every file is put back.
+- **The app never closes your game.** If it's open, it asks you to close it.
 
-## Installation log
+## Play
 
-Each session writes a log to `%LOCALAPPDATA%\Kerosene\Setup\Logs`. It records what the installer did as short codes with UTC times, and no file names, paths or error messages, so it's safe to paste into a bug report. It stops at 64 KB and is never uploaded. To see it, open **Help**, then **Installation log**, where **Copy log** copies it. (This log comes from Setup 0.1.5.)
+![Play: your emulator, its menu key and the big Play button](guide-play.webp)
 
-The folder is still called `Setup`, the app's name before it became Kerosene Installer, so backups, receipts and logs from earlier versions keep working.
+**Play** does what your emulator's own shortcut or launcher does, so its settings count. The bar then shows how long you've been playing.
 
-## Backups and recovery
+- **Open launcher** is there instead for emulators that can't be started from outside, such as SHADDER, MiniXS, DarlingLucia, Clancy and Mandy. Press Play in the launcher that opens. Kerosene works in these as in any other.
+- **Choose launcher** means that no launcher was found. Pick the program you start the game with, once.
+- **LARP** can run as Xbox Series X or Series S. That choice is on its page under Emulators.
+- **After it starts,** the app minimises. You can change that in Settings.
 
-Before the installer replaces or removes a file, it copies it to `%LOCALAPPDATA%\Kerosene\Setup\Backups\<time>`. A `files.txt` there lists every change, with hashes from before and after. Receipts and original loaders are kept beside it, and the upstream `installs.txt` one level up is updated for full installs.
+[BUILDS.md](BUILDS.md) lists how each one is started. Not every one has been tried with the real game yet, so please report one that doesn't start.
 
-If an antivirus scanner holds a file for a moment, the installer waits a few seconds for it. Every file is checked after it's written. If you cancel, or a write fails, the installer puts back every file it changed. A power cut or a killed process can leave a half-applied change: `files.txt` says which backup belongs where. `files.txt` contains paths that can include your Windows user name, so keep it to yourself.
+The app never offers, links to or helps you find the game's files.
+
+## Mods
+
+![Mods: the Workshop's addons and themes](guide-mods.webp)
+
+Addons add to Kerosene's menu, and themes change how it looks. Pick mods in any of the three tabs, press **Review**, and add them all at once. Drop files on the window at any time to add your own.
+
+### Installed
+
+- **Switch an addon on or off.** Its files stay. It's the same list that Kerosene's own menu uses.
+- **Start in it** picks the theme Kerosene opens with. A theme with several looks asks which one.
+- **Update** one mod or all of them. A mod that was taken off the Workshop says so, with the reason.
+- **Remove** one with the bin beside it, or select several. What an addon saved stays, unless you tick the box.
+
+Close the game first. While you play, change these in Kerosene's menu.
+
+### Workshop
+
+The addons and themes from [kerosene.gg/workshop](https://kerosene.gg/workshop/). Search by name, author or tag, sort them, or show only the staff picks. **Add** on a card picks it, and pressing the card opens its page. That page says what it needs and whether it fits your version of Kerosene. An addon that needs another brings it along.
+
+They're installed as the menu's own Workshop does it, so the game sees them and can keep them up to date. The app checks everything the way the game does:
+
+- the list is signed with kerosene.gg's key (Ed25519), and one older than you've already seen is refused;
+- every file matches the list's SHA-256 and size;
+- revoked releases, unsafe paths and file types, downgrades, and items that would overwrite each other are refused;
+- your picks are checked once more in the review.
+
+### Your own files
+
+Choose files or a folder, or drop them on the window:
+
+- **An addon:** an `.asi`, or a folder or ZIP with one `.asi` at its top or in its `mods` folder, and its data, as in [ADDONS.md](https://github.com/ACDevkit/Kerosene/blob/main/docs/ADDONS.md). Up to 16 at once, with 64 files and 64 MB each.
+- **A theme:** an `.ini`, a theme folder, or a ZIP from Theme Studio's **Export as Workshop Theme**. Up to 16 at once, with 64 files and 8 MB each.
+
+Folders named `Addons` and `Themes` beside the app get a button of their own.
+
+Every file is checked before it's listed, and that checked copy is what's installed. Links, paths that leave the folder, system DLLs, a second Kerosene and other file types are refused, and the app says why.
+
+**Addons are programs** that run inside the game with your Windows account's access. The app shows each one's SHA-256 and asks whether you trust it. It can't tell you if an addon is safe, and it never runs one.
+
+## Saves
+
+![Saves: backups of your game progress](guide-saves.webp)
+
+### Game progress
+
+Your progress is backed up each time the game starts, and the last 10 are kept. **Back up now** makes one of your own, which stays until you delete it.
+
+**Restore** puts an earlier one back. What you have now is backed up first, so you can go back again. Close the game before you do. The newest few are shown, and **Show all** opens the rest.
+
+### Kerosene backups
+
+Before the app replaces or removes a file, it copies it. **Restore** puts an emulator back to how it was before that update, repair or change to its mods. You see what changes first. Settings you changed since then stay.
+
+They're in `%LOCALAPPDATA%\Kerosene\Setup\Backups`, and **Open the folder** takes you there. Each has a `files.txt` that lists what changed. It can include your Windows user name, so keep it to yourself.
+
+## Settings
+
+![Settings for the app and its look](guide-settings.webp)
+
+There are three tabs: **This app**, **Kerosene's menu**, and **Help and about** with the guide, the log, the Start menu and the licences.
+
+| Setting | What it does |
+| --- | --- |
+| **Start on** | Home or Play. |
+| **When the game starts** | Minimise, stay open or close. Time isn't counted while the app is closed. |
+| **Look for updates** | When the app opens, or only when you ask. |
+| **Update Kerosene** | Ask first, or update as soon as it's out. If there's something to agree to, it waits for you. |
+| **Text size** | 100 to 200%. |
+| **Background** | Wild, Calm, Still or Off. It stays still if animations are off in Windows. |
+| **Background follows the mouse** | On or off. |
+| **Ko-fi card** | Shown or hidden. Kerosene is free either way. |
+
+**Kerosene's menu** has the switches for one emulator: update checks, the Workshop, and whether the Workshop updates your themes and addons by itself. They're the same settings as in the game.
+
+## Keyboard and controller
+
+| | Keyboard | Controller (Xbox names) |
+| --- | --- | --- |
+| Move | Arrow keys or Tab | D-pad or left stick |
+| Press | Enter or Space | **A** |
+| Back or cancel | Esc | **B** |
+| The big button | Tab to it, then Enter | **Y** |
+| Search everything | Ctrl K | **X** |
+| Previous or next page | | **LB**, **RB** |
+
+The app shows the right names for PlayStation and Nintendo controllers too. It works with screen readers and Windows' contrast themes.
+
+## The app itself
+
+**In your Start menu.** The first time you open it, the app asks to add itself to Windows. If you said no in 1.5.0, it asks once more. You can also do it later in **Settings > Help and about**. It's copied to `%LOCALAPPDATA%\Programs\Kerosene Installer` for your account only, and you can delete the download afterwards. Windows Search finds it, and you uninstall it in **Settings > Apps > Installed apps**. Kerosene and your backups stay when you do.
+
+**Updates.** When a newer version is out, Home says so. Nothing is downloaded until you choose **Update the app**. The download is checked against the release's SHA-256 and GitHub's own. If your copy is signed, the new one has to be from the same publisher. The old version is kept until the new one runs, and goes back if it doesn't.
+
+**Coming from 1.5.0.** Update from inside it, or open the new download. Close 1.5.0 first. The new version takes the old one's place in your Start menu and in Installed apps, so you only have one. If you open an old download later, it doesn't undo that. Your emulators, mods, settings and backups stay.
+
+## If something goes wrong
+
+- **Kerosene doesn't open in the game:** use **Repair Kerosene** on the emulator's page, then check the menu key there. Kerosene's [install guides](https://github.com/ACDevkit/Kerosene/tree/main/release) cover special cases.
+- **A file is in use:** close the game and the emulator's launcher, and try again. The app waits a few seconds for antivirus scanners by itself.
+- **The power went out while it was writing:** use **Repair Kerosene**, or restore the last one under **Saves > Kerosene backups**.
+- **Report a problem:** open **Settings > Help and about > Log** and press **Copy the log**, then [open an issue](https://github.com/ACDevkit/Kerosene-Installer/issues). The log has only short codes and times, no names, folders or messages. It's never uploaded, and older ones are in `%LOCALAPPDATA%\Kerosene\Setup\Logs`.
+
+The folder is still called `Setup`, the app's first name, so backups and logs from earlier versions keep working.

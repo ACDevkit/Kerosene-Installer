@@ -1,5 +1,31 @@
 # Changelog
 
+## 2.0.0
+
+More than an installer. A completely new app that installs Kerosene and keeps it up to date, starts your game, manages your mods and backs up your saves.
+
+- **Play:** start your game from the app. Where an emulator can only be started from its own launcher, it opens that. It also counts the time you play.
+- **Finds your emulators anywhere:** it searches every drive and knows about 60 by their files, whatever their folder is called. Everything you can do with one is a press away from Home.
+- **Mods in one place:** add them from the Workshop, or drop your own files on the window. Switch addons on and off, pick the theme Kerosene starts in, update them all at once, or remove them.
+- **What's new** in Kerosene is on Home, from the notes of every release.
+- **Saves:** back up your game progress and restore an earlier one. What you have now is backed up first.
+- **Undo:** put an emulator back to how it was before an update, a repair or a change to its mods.
+- **Uninstall works for every copy,** also one you put in by hand or updated inside the game.
+- **You see every change first,** and accept the licences once instead of every time.
+- **New look:** a living fire that shows what the app is doing. Make it calm or still, or turn it off.
+- **Your way:** mouse, keyboard or controller, text up to 200%, and **Ctrl K** to search the whole app. Kerosene's own update and Workshop settings are in there too.
+
+**More emulators for Kerosene,** with their native and classic engines:
+
+- **Coroq, Suspect, Leila, Clancy, Mandy, VCRR, Kestrel Next and ReVIve** are new, and so is **SHADDER Native**. This needs Kerosene 0.15.5, which comes with the app.
+- **Most other forks** of LARP, VODKA and VIctory can have Kerosene too. The app says when it hasn't been tried with one.
+- **LARP-More-Better 0.9** is found, also before its Native Setup. An older ViceHook loader beside `larp.exe` is taken out, because the game can stop with it while starting.
+- **Tequila's native version:** Kerosene goes beside the main `tequila.exe`, where both versions look for mods, also when you pick its `native` folder. A copy that Kerosene 0.15.0 put in there moves over with its settings.
+
+**Coming from 1.5.0:** choose the update in the app, or close it and open the new download. It takes the old one's place in your Start menu, or asks to add itself there. Your emulators, mods, settings and backups stay.
+
+Play has been tried with the real game, but not on every emulator and version yet. If it does something odd with yours, please [tell us](https://github.com/ACDevkit/Kerosene-Installer/issues). [The guide](https://github.com/ACDevkit/Kerosene-Installer/blob/main/docs/GUIDE.md) explains every page.
+
 ## 1.5.0
 
 Works with the launchers that Kerosene 0.15.0 added.

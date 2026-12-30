@@ -32,7 +32,7 @@ namespace KeroseneSetup
         readonly bool? updates, workshop;
         readonly List<string> records;
 
-        static string Id(string mods)
+        internal static string Id(string mods)
         {
             return Files.Hash(Files.Utf8.GetBytes(mods.ToUpperInvariant()));
         }
@@ -83,7 +83,7 @@ namespace KeroseneSetup
             return batch;
         }
 
-        static string SetOption(string input, string key, string value, string remove)
+        internal static string SetOption(string input, string key, string value, string remove)
         {
             string nl = input.Contains("\r\n") ? "\r\n" : "\n";
             var lines = input.Replace("\r\n", "\n").Split('\n').ToList();
@@ -164,14 +164,11 @@ namespace KeroseneSetup
             t.Refresh();
             if (Action != Mode.Install)
                 Files.Require(t.Installed, "No Kerosene.asi in " + t.Mods);
-            Files.Require(!File.Exists(Path.Combine(t.Mods, @"mods\Kerosene.asi")),
-                          "A second copy is nested under mods. Move the extra copy out before continuing.\n" +
-                              t.Mods);
+            TakeSecond(t);
             if (Action == Mode.Addons)
             {
                 Files.Require(File.Exists(t.Hook),
                               "ViceHook is missing. Repair Kerosene before installing addons.");
-                CheckDuplicates(t);
                 AddPlugins(t);
                 AddThemes(t);
                 AddWorkshop(t, t.Version);
@@ -202,7 +199,6 @@ namespace KeroseneSetup
                 if (Action == Mode.Update)
                     Files.Require(compare < 0 || t.Elsewhere, "No newer version selected for " + t.Name + ".");
             }
-            CheckDuplicates(t);
             var manifest = new List<string>();
             PutPackage(t, package, existing, manifest);
             if (t.Loader != null)
@@ -220,6 +216,16 @@ namespace KeroseneSetup
                 PrepareNerr(t, package);
             if (t.Name == "DarlingLucia")
                 PrepareLucia(t);
+            if (t.Name == "Tequila")
+                TakeTequila(t);
+            if (t.Name == "Coroq")
+                PrepareCoroq(t);
+            else if (t.Arg != null)
+                TakeSwitchedOff(t);
+            if (t.Name == "Tequila" && File.Exists(Path.Combine(t.Mods, "all-off.txt")))
+                Batch.Notes.Add("One more step: mods are switched off in Tequila. Switch them on in its launcher's Mods page.");
+            if (t.Strange)
+                Batch.Notes.Add("Kerosene hasn't been tried with this emulator, but it's made like LARP's and should work. The message at the start of the game names the menu's key. If anything is wrong, uninstall Kerosene here.");
             if (t.First != null && !Files.CI.Equals(t.First, t.Mods) &&
                 File.Exists(Path.Combine(t.First, "ViceHook.dll")))
                 Batch.Notes.Add("The Americas Launcher loads mods from this folder first, and it has its own Kerosene. " +
@@ -227,16 +233,17 @@ namespace KeroseneSetup
             if (Regex.IsMatch(t.Root, @"\\target\\release$", RegexOptions.IgnoreCase))
                 Batch.Notes.Add(t.Name + " was built from source. If a rebuild clears its folder, install Kerosene again.");
             string above = Path.Combine(Path.GetDirectoryName(t.Root) ?? t.Root, @"mods\ViceHook.dll");
-            if ((t.Name == "Vodka Continued" || t.Name == "Tequila") && File.Exists(above))
+            if ((Regex.IsMatch(t.Name, "^(vodka|Tequila)", RegexOptions.IgnoreCase) || t.Name == "LARP-More-Better" && Discovery.MoreBetter(t.Root) != null) &&
+                File.Exists(above))
                 Batch.Notes.Add("There's another ViceHook one folder up, and it starts instead of this one. Move that mods folder away: " +
                                 Path.GetDirectoryName(above));
             if (t.Name == "Nerr")
                 Batch.Notes.Add("In Nerr disable its own local DLL/ASI loader to avoid loading twice.");
-            if (t.Name == "LARP-More-Better" && !PrepareNative(t, package, existing) && File.Exists(Path.Combine(t.Root, @"bin\xinput1_4.dll")))
-                Batch.Warnings.Add(
-                    "LARP-More-Better has its own loader. Check the existing xinput1_4.dll before proceeding.");
+            if (t.Name == "LARP-More-Better")
+                PrepareNative(t, package, existing);
             Batch.Put(receipt, Files.Utf8.GetBytes(String.Join("\n", manifest)));
-            string arg = t.Name == "MiniXS"    ? "minixs"
+            string arg = t.Arg != null         ? t.Arg
+                         : t.Name == "MiniXS"  ? "minixs"
                          : t.Name == "Darner"  ? "darner"
                          // By its mods folder: Kerosene's own installer took victory*.exe for the shared VIctory folder.
                          : t.Name == Discovery.Bogdy ? t.Mods
@@ -244,7 +251,9 @@ namespace KeroseneSetup
                          : t.Name == "SHADDER" ? Path.GetDirectoryName(t.Root)
                                                : t.Root;
             records.Add(t.Name + "|" +
-                        (t.Name == "MiniXS" || t.Name == "DarlingLucia" ? "any"
+                        // Leila's own copy goes by its folder, which Kerosene's installer takes for one of VIctory's kind.
+                        (t.Name == "Leila" && t.Arg == t.Mods ? "vd"
+                         : t.Name == "MiniXS" || t.Name == "DarlingLucia" || t.Arg != null ? "any"
                          : t.Family == "larp" ? "larp"
                                               : "vd") +
                         "|" + arg + "|" + t.Mods);
@@ -340,17 +349,13 @@ namespace KeroseneSetup
                 for (int i = 0; i < BogdyKeys.GetLength(0); i++)
                     if (!Regex.IsMatch(settings, @"(?im)^\s*" + BogdyKeys[i, 0] + @"\s*=\s*(?!auto\s*$)\S"))
                         settings = SetOption(settings, BogdyKeys[i, 0], BogdyKeys[i, 1], null);
-            // The menu's Workshop switches, only with Kerosene itself (as Setup 0.1.5): adding addons leaves them be.
+            // The menu's Workshop switch, only with Kerosene itself (as Setup 0.1.5): adding addons leaves them be.
             if (menu && ws.Consent.HasValue)
             {
                 settings = SetOption(settings, "workshop_consent", ws.Consent.Value ? "1" : "0", null);
                 if (ws.Consent.Value)
                     settings = SetOption(settings, "workshop_enabled", "1", null);
             }
-            if (menu && ws.CheckStart.HasValue)
-                settings = SetOption(settings, "workshop_check_start", ws.CheckStart.Value ? "1" : "0", null);
-            if (menu && ws.AutoThemes.HasValue)
-                settings = SetOption(settings, "workshop_auto_themes", ws.AutoThemes.Value ? "1" : "0", null);
             if (pendingSequence > 0)
                 settings = SetOption(settings, "workshop_sequence", pendingSequence.ToString(), null);
             if (wear != null || ws.Wear != null)
@@ -381,7 +386,7 @@ namespace KeroseneSetup
                 }
                 if (replaced)
                     Batch.Warnings.Add("Replace the theme \"" + theme.Name + "\" in " + t.Name +
-                                       "? The installer backs up the current files first.");
+                                       "? The app backs up the current files first.");
             }
         }
 
@@ -422,7 +427,7 @@ namespace KeroseneSetup
                 if (old != null)
                     Files.Require(Workshop.Compare(old.Version, it.Version) <= 0,
                                   t.Name + " has " + it.Name + " " + old.Version + ", newer than the Workshop's " + it.Version +
-                                      ". The installer won't go back to an older version.");
+                                      ". The app won't go back to an older version.");
                 var owned = new Dictionary<string, WorkshopFile>(Files.CI);
                 if (old != null)
                     foreach (var f in old.Files)
@@ -459,7 +464,7 @@ namespace KeroseneSetup
                     record.Add(new Dictionary<string, object> { { "path", rel }, { "sha256", f.Sha }, { "size", f.Size } });
                 }
                 if (adopt)
-                    Batch.Warnings.Add(it.Name + " is already in " + t.Name + ", put there by hand. The installer replaces it, " +
+                    Batch.Warnings.Add(it.Name + " is already in " + t.Name + ", put there by hand. The app replaces it, " +
                                        "and the Workshop looks after it from now on.");
                 if (old != null)
                     foreach (var f in old.Files.Where(f => !targets.Contains(f.Path)))
@@ -563,10 +568,15 @@ namespace KeroseneSetup
             Batch.Put(dest, null);
         }
 
-        static void CheckDuplicates(Target t)
+        // Another copy of Kerosene, or of ViceHook under another name, would start along with this one. It's taken out, once
+        // that's agreed to. Uninstalling takes the menu out wherever it is, and leaves a loader that other mods may use.
+        void TakeSecond(Target t)
         {
             if (!Directory.Exists(t.Mods))
                 return;
+            string nested = Path.Combine(t.Mods, @"mods\Kerosene.asi");
+            if (File.Exists(nested))
+                TakeSecond(t, nested);
             foreach (string file in Directory.EnumerateFiles(t.Mods))
             {
                 string ext = Path.GetExtension(file).ToLowerInvariant();
@@ -580,9 +590,16 @@ namespace KeroseneSetup
                                        (Files.HasText(file, "Despawn Previous") &&
                                         (Files.HasText(file, "[Kerosene] ") || Files.HasText(file, "[ViceVI]")))
                                  : Files.HasText(file, "no .asi plugins in the ViceHook folder");
-                Files.Require(!other,
-                              "Move this second copy outside the mods folder before installing:\n" + file);
+                if (other && (Action != Mode.Remove || ext == ".asi"))
+                    TakeSecond(t, file);
             }
+        }
+
+        void TakeSecond(Target t, string file)
+        {
+            (Action == Mode.Remove ? Batch.Notes : Batch.Warnings).Add(
+                t.Name + " has a second copy" + (Action == Mode.Remove ? " of Kerosene. It goes too:\n" : ", and both would start. This one is taken out:\n") + file);
+            Batch.Put(file, null);
         }
 
         static string BogdyMenu(Target t)
@@ -609,7 +626,7 @@ namespace KeroseneSetup
             }
             else if (previous.TryGetValue("@bogdymenu", out prior))
                 manifest.Add("@bogdymenu|" + prior);
-            Batch.Notes.Add("In VIctory - Bogdy's launcher, set its menu to Off too. An update of it can bring Bogdy Menu back: if it does, run the installer again.");
+            Batch.Notes.Add("In VIctory - Bogdy's launcher, set its menu to Off too. An update of it can bring Bogdy Menu back: if it does, run this app again.");
         }
 
         static readonly string[,] BogdyKeys = { { "menu_key", "F2" },   { "clean_key", "F3" },
@@ -628,11 +645,14 @@ namespace KeroseneSetup
                 Batch.Put(restore, original);
         }
 
-        byte[] Original(string digest)
+        // null when it's gone or was changed: that mustn't keep Kerosene from being uninstalled.
+        byte[] Original(string digest, string path)
         {
-            var original = Files.Read(Files.Under(home, @"Originals\" + digest + ".bak"), 64 * 1024 * 1024);
-            Files.Require(Files.Hash(original) == digest, "The backup of an original file changed.");
-            return original;
+            string saved = Files.Under(home, @"Originals\" + digest + ".bak");
+            if (Files.Digest(saved) == digest)
+                return Files.Read(saved, 64 * 1024 * 1024);
+            Batch.Notes.Add("The file that was here before Kerosene can't be put back, because its copy is missing or damaged:\n" + path);
+            return null;
         }
 
         void PrepareLoader(Target t, Package p, Dictionary<string, string> previous, List<string> manifest)
@@ -645,7 +665,7 @@ namespace KeroseneSetup
             if (!keep && old != null && old != hash && (!previous.ContainsKey("@loader") || previous["@loader"] != old))
             {
                 Batch.Warnings.Add(
-                    "Replace a different xinput1_4.dll? This may stop another mod from working. The installer will save the original.\n" +
+                    "Replace a different xinput1_4.dll? This may stop another mod from working. The app will save the original.\n" +
                     t.Loader);
                 KeepOriginal(t.Loader, old);
                 manifest.Add("@original|" + old);
@@ -714,21 +734,17 @@ namespace KeroseneSetup
                 }
         }
 
-        // With a receipt, uninstalling needs no release, so it works offline whichever version is installed. Without one,
-        // the copy has to match the official build of its version, or of the latest.
+        // Works offline, for every copy. One that's as the app put it goes by its receipt, and files changed since stay. One
+        // put there by hand, or updated since by Kerosene's own updater, goes by the names of the files that come with Kerosene.
+        // Either way the player's settings, addons and themes stay, and Batch backs up what goes.
         void Remove(Target t, Dictionary<string, string> owned, string receipt)
         {
-            Files.Require(
-                owned.Count > 0 ||
-                    Files.Digest(t.Asi) == Files.Hash((t.Version == Release.Bundled ? new Release() : release)
-                                                          .Payload(t.Family).Data["Kerosene.asi"]),
-                "This copy isn't managed by the installer and differs from its official build. Back it up and remove it manually.");
             string hash;
-            if (owned.Count > 0)
-                Files.Require(owned.TryGetValue("Kerosene.asi", out hash) && Files.Digest(t.Asi) == hash,
-                              "Kerosene.asi has changed outside the installer. Preserve it and remove it manually.");
+            bool ours = owned.TryGetValue("Kerosene.asi", out hash) && Files.Digest(t.Asi) == hash;
             Batch.Put(t.Asi, null);
-            foreach (var key in owned.Keys.Where(k => k.StartsWith(@"Kerosene\") && Package.Known(k)))
+            if (!ours)
+                RemoveOther(t, owned);
+            foreach (var key in owned.Keys.Where(k => ours && k.StartsWith(@"Kerosene\") && Package.Known(k)))
             {
                 hash = owned[key];
                 var path = Files.Under(t.Mods, key);
@@ -746,12 +762,16 @@ namespace KeroseneSetup
                 Batch.Notes.Add("Bogdy Menu is on again.");
             }
             string version = Files.Under(t.Mods, @"Kerosene\version.txt");
-            if (owned.Count != 0 && Files.Text(version).Trim() == t.Version)
+            if (!ours || Files.Text(version).Trim() == t.Version)
                 Batch.Put(version, null);
-            bool shared = Directory.EnumerateFiles(t.Mods).Any(
+            bool shared = Directory.EnumerateFiles(t.Mods).Where(f => !Batch.Has(f)).Any(
                 f => (Files.CI.Equals(Path.GetExtension(f), ".asi") && !Files.CI.Equals(f, t.Asi)) ||
                      (Files.CI.Equals(Path.GetExtension(f), ".dll") && !Files.CI.Equals(f, t.Hook)));
             RemoveSwitch(t, owned);
+            if (t.Name == "LARP-More-Better")
+                TakeBeside(t);
+            if (t.Name == "Tequila")
+                TakeTequila(t);
             // Installer 1.0.0 gave LARP-More-Better 0.8.1 a loader, as if it were LARP.
             string loader = t.Loader ?? (t.Name == "LARP-More-Better" ? Path.Combine(t.Root, @"bin\xinput1_4.dll") : null);
             if (!shared && owned.TryGetValue("ViceHook.dll", out hash) && Files.Digest(t.Hook) == hash)
@@ -764,9 +784,9 @@ namespace KeroseneSetup
                     string saved;
                     if (owned.TryGetValue("@original", out saved))
                     {
-                        original = Original(saved);
-                        Batch.Warnings.Add("Restore your original xinput1_4.dll in " + t.Name +
-                                           " from backup.");
+                        original = Original(saved, loader);
+                        if (original != null)
+                            Batch.Notes.Add("Your original xinput1_4.dll in " + t.Name + " is put back.");
                     }
                     Batch.Put(loader, original);
                 }
@@ -779,11 +799,31 @@ namespace KeroseneSetup
                 }
             }
             else
-                Batch.Notes.Add("Shared or pre-existing ViceHook and controller files stay in place.");
+                Batch.Notes.Add("ViceHook stays, because other mods may use it. It does nothing on its own.");
+            RemoveCoroq(t, shared);
             if (owned.Count > 0)
                 Batch.Put(receipt, null);
-            else
-                Batch.Notes.Add("No receipt from the installer. Only the verified stock Kerosene.asi will be removed.");
+        }
+
+        void RemoveOther(Target t, Dictionary<string, string> owned)
+        {
+            var kept = new List<string>();
+            var stock = new Release().Payload(t.Family).Data;
+            foreach (string key in stock.Keys.Concat(owned.Keys).Where(k => k.StartsWith(@"Kerosene\") && Package.Known(k)).Distinct(Files.CI).ToList())
+            {
+                string path = Files.Under(t.Mods, key), now = Files.Digest(path), was;
+                byte[] with;
+                Files.NoLinks(path);
+                if (now == null)
+                    continue;
+                if (Changeable(key) && !(owned.TryGetValue(key, out was) && was == now) && !(stock.TryGetValue(key, out with) && Files.Hash(with) == now))
+                    kept.Add(Path.GetFileName(key));
+                else
+                    Batch.Put(path, null);
+            }
+            Batch.Notes.Add("The Kerosene in " + t.Name + " wasn't put in by this app, or was changed since. It's backed up first, so you can restore it under Saves.");
+            if (kept.Count > 0)
+                Batch.Notes.Add("Themes that may be yours stay: " + String.Join(", ", kept) + ".");
         }
     }
 }

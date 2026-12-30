@@ -15,6 +15,8 @@ namespace KeroseneSetup
         // A release with this version, made from the one built in.
         static Release Pretend(string tag)
         {
+            if (tag == Release.Bundled)
+                return new Release();
             var files = new Dictionary<string, byte[]>();
             string sums = "", assets = "";
             foreach (var family in new[] { "larp", "victory-darner" })
@@ -180,7 +182,10 @@ namespace KeroseneSetup
                     { "lucia", () => CheckLucia(release, old) },
                     { "bogdy", () => CheckBogdy(release) },       { "forks", () => { CheckForks(release, old); CheckNative(release, old); } },
                     { "darner", () => CheckDarner(release, old) },     { "closing", () => CheckClosing(release, old) },
-                    { "themes", () => CheckStockThemes(release, old) }
+                    { "themes", () => CheckStockThemes(release, old) },
+                    { "coroq", () => CheckCoroq(Pretend(Release.MoreLaunchers), Pretend(Release.NewLaunchers)) },
+                    { "homes", () => { var next = Pretend(Release.MoreLaunchers); CheckHomes(next); CheckSuspect(next); CheckLeila(next); } },
+                    { "more", () => CheckMore(Pretend(Release.MoreLaunchers)) }
                 };
                 foreach (string name in only.Length > 0 ? only : checks.Keys.ToArray())
                     checks[name]();
@@ -416,6 +421,15 @@ namespace KeroseneSetup
             p = pc.Do(release, Mode.Remove, t);
             Is(!t.Installed && pc.Text(d + @"\Data\launcher-settings.json").Contains("\"allowNativeMods\": true") && Says(p, "still loads mods"),
                "DarlingLucia: uninstalling leaves mods on for others");
+            // A build that was copied in, as install.bat or a player does it.
+            foreach (var file in release.Payload(t.Family).Data)
+                File.WriteAllBytes(pc.Put(d + @"\Data\Mods\" + file.Key), file.Key == "Kerosene.asi" ? Files.Utf8.GetBytes("KEROSENE-VERSION:0.15.0-alpha:another build") : file.Key.EndsWith("en-US.ini") ? Files.Utf8.GetBytes("another build's") : file.Value);
+            pc.Put(d + @"\Data\Mods\Kerosene\settings.ini", "mine");
+            t = Only(pc, "DarlingLucia");
+            p = pc.Do(release, Mode.Remove, t);
+            Is(!t.Installed && p.Batch.Warnings.Count == 0 && Says(p, "backed up first") && pc.Text(d + @"\Data\Mods\Kerosene\settings.ini") == "mine" &&
+                   !pc.Has(d + @"\Data\Mods\Kerosene\locales\en-US.ini"),
+               "DarlingLucia: a build that was copied in can be uninstalled");
 
             pc = new Pc("lucia-installed");
             pc.Put(@"la\DarlingLucia\launcher-settings.json", LuciaSettings);
@@ -510,6 +524,32 @@ namespace KeroseneSetup
                 pc.Put(@"Games\src\target\release\" + id + ".exe");
                 Is(pc.Found.Identify(pc.Put(@"Games\src\target\release\deps\" + id + ".exe")).Root == pc.At(@"Games\src\target\release"),
                    pair[0] + ": a build's deps folder means the folder above");
+                if (id != "tequila")
+                    continue;
+                // Its native version runs as native\tequila.exe and loads the mods beside the one above.
+                pc = new Pc("fork-native");
+                pc.Put(@"Games\T\tequila.exe");
+                string native = pc.Put(@"Games\T\native\tequila.exe");
+                Is(pc.Found.Identify(native).Root == pc.At(@"Games\T") &&
+                   pc.Found.Identify(Path.GetDirectoryName(native)).Root == pc.At(@"Games\T"),
+                   "Tequila: its native folder means the folder above");
+                // What Kerosene 0.15.0's own installer put in the native folder.
+                const string n = @"Games\T\native\", mods = n + @"mods\";
+                File.WriteAllBytes(pc.Put(mods + "Kerosene.asi"), release.Payload("larp").Data["Kerosene.asi"]);
+                File.WriteAllBytes(pc.Put(mods + "ViceHook.dll"), release.Payload("larp").Data["ViceHook.dll"]);
+                File.WriteAllBytes(pc.Put(n + "xinput1_4.dll"), release.Payload("larp").Loader);
+                pc.Put(mods + @"Kerosene\settings.ini", "language=de-DE\r\n");
+                t = pc.Found.Identify(native);
+                Is(!t.Installed && t.Carries, "Tequila: a copy in its native folder isn't one it loads");
+                p = pc.Do(release, Mode.Install, t);
+                Is(Whole(t, release) && Files.Text(t.Settings).Contains("language=de-DE") && !pc.Has(mods + "Kerosene.asi") && !pc.Has(mods + "ViceHook.dll") &&
+                   !pc.Has(n + "xinput1_4.dll") && Says(p, "native folder goes") && Says(p, "come along"),
+                   "Tequila: that copy goes, and its settings come along");
+                File.WriteAllBytes(pc.Put(mods + "Kerosene.asi"), release.Payload("larp").Data["Kerosene.asi"]);
+                pc.Put(n + "xinput1_4.dll", "own loader");
+                t = pc.Found.Identify(native);
+                pc.Do(release, Mode.Remove, t);
+                Is(!t.Installed && !pc.Has(mods + "Kerosene.asi") && pc.Text(n + "xinput1_4.dll") == "own loader", "Tequila: uninstall takes it out too, and another mod's loader stays");
             }
         }
 
@@ -547,6 +587,66 @@ namespace KeroseneSetup
             var n = by.Found.Identify(by.At(@"Games\larp"));
             by.Do(release, Mode.Install, n);
             Is(!by.Has(loader), "LARP-More-Better: a loader put there by hand goes too");
+
+            // From 0.9 on its program is beside the launcher, and made when it's set up.
+            const string beside = l + "xinput1_4.dll", moon = @"Games\In\Lmb 0.9 & (1)\";
+            by = new Pc("native-09");
+            by.Put(l + "larp-launcher.exe");
+            by.Put(l + "release-manifest.json", "{}");
+            by.Put(l + @"bin\fsr\x.dll");
+            n = by.Found.Identify(by.At(@"Games\larp"));
+            Is(n.Name == "LARP-More-Better" && n.Loader == null && n.Exe == null && Files.CI.Equals(n.Mods, by.At(@"Games\larp\mods")),
+               "LARP-More-Better 0.9: known before it's set up");
+            by.Put(l + "larp.exe");
+            by.Put(l + "larp_runtime.dll");
+            Is(new[] { "", "larp.exe", "larp-launcher.exe" }.All(f => {
+                var one = by.Found.Identify(by.At(l + f));
+                return one != null && one.Name == "LARP-More-Better" && Files.CI.Equals(one.Exe, by.At(l + "larp.exe"));
+            }), "LARP-More-Better 0.9: known by its folder, program and launcher");
+            Is(by.Found.Find().Count(x => x.Name == "LARP-More-Better") == 1, "LARP-More-Better 0.9: found by itself");
+            n = by.Found.Identify(by.At(@"Games\larp"));
+            by.Do(release, Mode.Install, n);
+            Is(Whole(n, release) && !by.Has(beside) && !by.Has(loader), "LARP-More-Better 0.9: no loader is added");
+            Twice(by, release, n, "LARP-More-Better|larp|" + n.Root + "|" + n.Mods);
+            File.WriteAllBytes(by.Put(beside), release.Payload("larp").Loader);
+            by.Do(release, Mode.Remove, n);
+            Is(!n.Installed && !by.Has(beside) && by.Has(l + "larp-launcher.exe") && by.Has(l + "larp.exe"), "LARP-More-Better 0.9: uninstall");
+
+            // An update from an older copy, with the ZIP's loader beside larp.exe and an older ViceHook in bin (#594).
+            by.Put(l + @"mods\Kerosene.asi", "KEROSENE-VERSION:0.14.5-alpha:");
+            by.Put(l + @"mods\Kerosene\settings.ini", "mine");
+            File.WriteAllBytes(by.Put(beside), release.Payload("larp").Loader);
+            File.WriteAllBytes(by.Put(loader), release.Payload("larp").Loader);
+            File.WriteAllBytes(by.Put(l + @"bin\ViceHook.dll"), release.Payload("larp").Data["ViceHook.dll"]);
+            n = by.Found.Identify(by.At(@"Games\larp"));
+            var q = by.Do(release, Mode.Update, n);
+            Is(Whole(n, release) && !by.Has(beside) && !by.Has(loader) && !by.Has(l + @"bin\ViceHook.dll") && Says(q, "beside larp.exe goes") &&
+                   by.Text(l + @"mods\Kerosene\settings.ini") == "mine",
+               "LARP-More-Better 0.9: an update takes the loaders out and keeps the settings");
+
+            // Anyone else's stays, and is named.
+            by.Put(beside, "another mod's");
+            q = by.Do(release, Mode.Repair, n);
+            Is(by.Text(beside) == "another mod's" && Says(q, "Another mod's xinput1_4.dll"), "LARP-More-Better 0.9: another mod's file stays");
+            by.Put(@"Games\mods\ViceHook.dll");
+            Is(Says(by.Do(release, Mode.Repair, n), "one folder up"), "LARP-More-Better 0.9: a mods folder above it is named");
+
+            // A larp.exe copied into bin, as people were told to do for 1.5.0.
+            by = new Pc("native-09-copied");
+            foreach (string f in new[] { "larp-launcher.exe", "larp_runtime.dll", "larp.exe", @"bin\larp.exe" })
+                by.Put(moon + f);
+            Is(by.Found.Find().Count(x => x.Name == "LARP-More-Better") == 1, "LARP-More-Better 0.9: found two folders down");
+            n = by.Found.Identify(by.At(moon + @"bin\larp.exe"));
+            Is(n.Name == "LARP-More-Better" && n.Loader == null && Files.CI.Equals(n.Exe, by.At(moon + "larp.exe")), "LARP-More-Better 0.9: with a copy in bin");
+            by.Do(release, Mode.Install, n);
+            Is(Whole(n, release) && !by.Has(moon + @"bin\xinput1_4.dll"), "LARP-More-Better 0.9: and installs without a loader");
+            by.Put(l + "larp-launcher.exe");
+            by.Put(l + "release-manifest.json");
+            by.Put(l + @"bin\larp.exe");
+            Is(by.Found.Identify(by.At(@"Games\larp")).Name == "LARP", "LARP with a launcher stays LARP");
+            by.Put(moon + "COPYRIGHT-GIMZZY.txt");
+            n = by.Found.Identify(by.At(moon));
+            Is(n == null || n.Name != "LARP-More-Better", "GIMZZY isn't taken for LARP-More-Better");
 
             // Uninstalled without an update first.
             by = new Pc("native-remove");
@@ -775,9 +875,6 @@ namespace KeroseneSetup
                 Is(stopped && pc.State() == before, pair[0] + ": it has to be closed first");
             }
             // All of them in one go.
-            var window = new Wizard(pc.Found, true);
-            window.CheckTooNew(pc.Found.Find(), old, release);
-            window.Close();
             var all = pc.Found.Find();
             Apply(new Plan(pc.Found.Home, release, Mode.Install, all, none, true, false));
             Is(all.Count == 3 && all.All(t => t.Version == release.Tag), "all of them in one go");

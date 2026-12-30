@@ -2,7 +2,7 @@
   "name": "kerosene-installer",
   "private": true,
   "license": "MIT",
-  "description": "Tools for building and checking Kerosene Installer's artwork and HTML preview",
+  "description": "Tools for building and checking Kerosene Installer, and for its pictures",
   "devDependencies": {
     "playwright": "1.62.1",
     "sharp": "0.35.6"

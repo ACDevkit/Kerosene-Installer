@@ -7,7 +7,7 @@ using System.Collections.Generic;
 namespace KeroseneSetup
 {
     // What some launchers need besides Kerosene's files: their own switch for it, another place for the files, or an older
-    // copy out of the way. The same as install.bat of Kerosene 0.15.0 does.
+    // copy out of the way. The same as install.bat of Kerosene 0.15.5 does.
     sealed partial class Plan
     {
         const string ShadderAsi = "@shadder-asi", ShadderHook = "@shadder-hook";
@@ -103,20 +103,22 @@ namespace KeroseneSetup
             }
         }
 
-        // A Kerosene in another folder Darner reads. One beside darner.exe runs instead of the one in Darner's own folder, so
-        // it's updated where it is, with its settings and addons.
+        // A Kerosene in another folder the emulator reads. One beside darner.exe runs instead of the one in Darner's own folder,
+        // so it's updated where it is, with its settings and addons.
         void PrepareOther(Target t, string mods, string arg)
         {
             if (!File.Exists(Path.Combine(mods, "Kerosene.asi")) || Targets.Any(o => Files.CI.Equals(o.Mods, mods)))
                 return;
             string root = Path.GetDirectoryName(mods);
-            bool first = Directory.Exists(arg) && Directory.EnumerateFiles(arg, "darner*.exe").Any();
+            bool darner = t.Name == "Darner";
+            // Leila's engines can have one of their own.
+            bool first = darner ? Directory.Exists(arg) && Directory.EnumerateFiles(arg, "darner*.exe").Any() : arg == mods;
             // Another emulator's too, with its program beside darner.exe: its own note for updates stays.
             bool foreign = Discovery.Shared(mods) ||
                            Action != Mode.Addons && records.Any(r => Files.CI.Equals(r.Split('|').Last().TrimEnd('\\'), mods) &&
                                                                      !Files.CI.Equals(r.Split('|')[0], t.Name));
             var other = new Target(t.Name, root, null, null, t.Key, t.Family, mods) { Programs = new string[0] };
-            string runs = first ? "Darner loads the Kerosene in " + mods + " first, with the settings, addons and themes there." : null;
+            string runs = first ? t.Name + " loads the Kerosene in " + mods + " first, with the settings, addons and themes there." : null;
             if (Action == Mode.Addons)
             {
                 if (first)
@@ -124,24 +126,24 @@ namespace KeroseneSetup
                 return;
             }
             Dictionary<string, string> existing;
-            string receipt = ReceiptOf(mods, out existing), hash;
+            string receipt = ReceiptOf(mods, out existing);
             if (Action == Mode.Remove)
             {
-                if (!foreign && existing.TryGetValue("Kerosene.asi", out hash) && Files.Digest(other.Asi) == hash)
+                if (!foreign)
                 {
                     other.CheckClosed();
                     Forget(mods);
                     Remove(other, existing, receipt);
                 }
                 else
-                    Batch.Notes.Add("Another Kerosene stays in " + mods + ". Delete Kerosene.asi there if you don't want it.");
+                    Batch.Notes.Add("The Kerosene in " + mods + " stays, because another emulator uses it.");
                 return;
             }
             Files.NoLinks(mods);
             other.CheckClosed();
             Files.Require(!Release.Valid(other.Version) || Release.Compare(other.Version, release.Tag) <= 0,
                           "A newer version is installed. Check for updates first.\n" + mods);
-            CheckDuplicates(other);
+            TakeSecond(other);
             var manifest = new List<string>();
             PutPackage(other, release.Payload(other.Family), existing, manifest);
             // Its loader and what else is kept for uninstalling it.
@@ -151,9 +153,11 @@ namespace KeroseneSetup
             if (!foreign)
             {
                 Forget(mods);
-                records.Add(t.Name + "|vd|" + arg + "|" + mods);
+                if (arg != "")
+                    records.Add(t.Name + (darner || first ? "|vd|" : "|any|") + arg + "|" + mods);
             }
-            Batch.Notes.Add(first ? runs + " It's updated too."
+            Batch.Notes.Add(first     ? runs + " It's updated too."
+                            : !darner ? "The Kerosene in " + mods + " is updated too. " + t.Name + " loads the one in " + t.Mods + " first."
                                   : "The Kerosene in " + mods + " is updated too. Only older versions of Darner read it.");
         }
 
@@ -165,19 +169,69 @@ namespace KeroseneSetup
             if (had == null || !(logged || had == Files.Hash(package.Loader) || HookRelease.VersionOf(loader) != null ||
                                  before.TryGetValue("@loader", out ours) && ours == had))
                 return false;
-            Batch.Put(loader, before.TryGetValue("@original", out saved) ? Original(saved) : null);
+            Batch.Put(loader, before.TryGetValue("@original", out saved) ? Original(saved, loader) : null);
             return true;
         }
 
         // LARP-More-Better starts what's in mods itself.
-        bool PrepareNative(Target t, Package package, Dictionary<string, string> before)
+        void PrepareNative(Target t, Package package, Dictionary<string, string> before)
         {
             // Without notes of the installer's, ViceHook's log tells whose loader it is.
-            if (!TakeLoader(Path.Combine(t.Root, @"bin\xinput1_4.dll"), package, before,
-                            before.Count == 0 && File.Exists(Path.Combine(t.Mods, "ViceHookLoader.log"))))
-                return false;
-            Batch.Notes.Add("LARP-More-Better loads its mods folder itself, so ViceHook's older loader in its bin folder goes.");
-            return true;
+            string loader = Path.Combine(t.Root, @"bin\xinput1_4.dll");
+            if (TakeLoader(loader, package, before, before.Count == 0 && File.Exists(Path.Combine(t.Mods, "ViceHookLoader.log"))))
+                Batch.Notes.Add("LARP-More-Better loads its mods folder itself, so ViceHook's older loader in its bin folder goes.");
+            else if (File.Exists(loader))
+                Batch.Warnings.Add("LARP-More-Better has its own loader. Check the existing xinput1_4.dll before proceeding.");
+            TakeBeside(t);
+            // Only the first ViceHook that starts is used, and an older one here starts before the one in mods.
+            foreach (string stray in new[] { @"bin\Kerosene.asi", "Kerosene.asi" }.Select(n => Path.Combine(t.Root, n)))
+                if (Target.VersionIn(Path.GetDirectoryName(stray)) != null)
+                {
+                    Batch.Put(stray, null);
+                    Batch.Notes.Add("A Kerosene.asi outside the mods folder goes: " + stray);
+                }
+            foreach (string stray in new[] { @"bin\ViceHook.dll", "ViceHook.dll" }.Select(n => Path.Combine(t.Root, n)))
+                if (HookRelease.VersionOf(stray) != null)
+                {
+                    Batch.Put(stray, null);
+                    Batch.Notes.Add("Another ViceHook outside the mods folder goes, or it could start instead of the right one: " + stray);
+                }
+        }
+
+        // From 0.9 on its program is beside the launcher. A ViceHook loader there changes the game before LARP-More-Better has
+        // checked it, and that check then stops the game from starting (ACDevkit/Kerosene#594). Anyone else's stays.
+        void TakeBeside(Target t)
+        {
+            string loader = Path.Combine(t.Root, "xinput1_4.dll");
+            if (Discovery.MoreBetter(t.Root) == null || !File.Exists(loader))
+                return;
+            if (HookRelease.VersionOf(loader) == null)
+            {
+                Batch.Notes.Add("Another mod's xinput1_4.dll is beside larp.exe and stays. If the game doesn't start, move it away first: " + loader);
+                return;
+            }
+            Batch.Put(loader, null);
+            Batch.Notes.Add("ViceHook's loader beside larp.exe goes: with it, LARP-More-Better 0.9 can stop while starting.");
+        }
+
+        // ---- Tequila --------------------------------------------------------------------------------------------------
+        // Its native version loads the mods beside the main tequila.exe. Kerosene 0.15.0's own installer could put a copy in
+        // the native folder: it goes, and Carry brings its settings. Another mod's loader there stays.
+        void TakeTequila(Target t)
+        {
+            if (t.From == null)
+                return;
+            Files.NoLinks(t.From);
+            Dictionary<string, string> before;
+            string receipt = ReceiptOf(t.From, out before);
+            Batch.Put(Path.Combine(t.From, "Kerosene.asi"), null);
+            foreach (string path in new[] { Path.Combine(t.From, "ViceHook.dll"), Path.Combine(Path.GetDirectoryName(t.From), "xinput1_4.dll") })
+                if (HookRelease.VersionOf(path) != null)
+                    Batch.Put(path, null);
+            if (File.Exists(receipt))
+                Batch.Put(receipt, null);
+            Forget(t.From);
+            Batch.Notes.Add("The Kerosene in Tequila's native folder goes. Both of its versions load the one beside the main tequila.exe.");
         }
 
         // ---- Nerr 7 ---------------------------------------------------------------------------------------------------
@@ -206,7 +260,7 @@ namespace KeroseneSetup
             var file = Bytes(t.Switch);
             var now = Launchers.Nerr(file, true);
             if (!Flip(t.Switch, now))
-                Batch.Notes.Add("One more step: turn Kerosene on in Nerr's Mods page. The installer can't change " + t.Switch + ".");
+                Batch.Notes.Add("One more step: turn Kerosene on in Nerr's Mods page. The app can't change " + t.Switch + ".");
             else if (now != file)
                 Batch.Notes.Add("Kerosene is switched on in Nerr: trainer = kerosene in options.ini. Its Mods page has the same switch.");
         }
@@ -251,7 +305,7 @@ namespace KeroseneSetup
                            .LastOrDefault() ?? from;
             var file = Bytes(from);
             var now = Launchers.Shadder(file, true);
-            Files.Require(Flip(t.Switch, now), "The installer can't change this file. It's read-only or not plain text:\n" + t.Switch);
+            Files.Require(Flip(t.Switch, now), "The app can't change this file. It's read-only or not plain text:\n" + t.Switch);
             if (now != file || from != t.Switch)
                 Batch.Notes.Add("SHADDER's Mod Menu is set to Kerosene, so its launcher keeps this version. That switches worldsmith off: SHADDER runs one of the two.");
         }
@@ -271,19 +325,62 @@ namespace KeroseneSetup
             Batch.Put(path, bytes);
         }
 
-        // ---- DarlingLucia ---------------------------------------------------------------------------------------------
-        void PrepareLucia(Target t)
+        // ---- Launchers that switch a mod off by its file's name -------------------------------------------------------
+        // This install switches it on again.
+        void TakeSwitchedOff(Target t)
         {
-            // Its Add-ons page switches a file off by its name. This install switches it on again.
-            foreach (string file in new[] { t.Asi + ".disabled", t.Hook + ".disabled" })
+            foreach (string file in new[] { ".disabled", ".off" }.SelectMany(end => new[] { t.Asi + end, t.Hook + end }))
                 if (File.Exists(file))
                 {
                     Batch.Put(file, null);
                     Batch.Notes.Add("A switched-off copy goes: " + file);
                 }
+        }
+
+        // ---- Coroq ----------------------------------------------------------------------------------------------------
+        void PrepareCoroq(Target t)
+        {
+            // An older way to start ViceHook there. Coroq starts ViceHook.dll itself now.
+            string starter = Path.Combine(t.Mods, "ViceHookCoroq.dll");
+            if (File.Exists(starter))
+                Batch.Put(starter, null);
+            if (!File.Exists(t.Switch))
+            {
+                Batch.Notes.Add("One more step: start Coroq once and close it, then repair Kerosene here. The app switches it on in Coroq's settings.");
+                return;
+            }
+            string why;
+            var file = Bytes(t.Switch);
+            var now = Launchers.Coroq(file, t.Hook, true, out why);
+            if (!Flip(t.Switch, now))
+                Batch.Notes.Add((why == "" ? "One more step: the app can't change Coroq's settings (read-only or damaged?). "
+                                           : "One more step: Coroq can't start Kerosene yet, because " + why + ". ") +
+                                "In Coroq, open the game's page > Mods > Add a mod, and pick " + t.Hook + ".");
+            else if (Files.Hash(now) != Files.Hash(file))
+                Batch.Notes.Add("Kerosene is switched on in Coroq: its ViceHook.dll is one of the game's script hooks. The Mods tab of the game's page has the same switch.");
+        }
+
+        // Once ViceHook goes too, or has nothing left to start, Coroq mustn't look for it.
+        void RemoveCoroq(Target t, bool shared)
+        {
+            if (t.Name != "Coroq" || !File.Exists(t.Switch) ||
+                !Batch.Changes.Any(c => c.Bytes == null && Files.CI.Equals(c.Path, t.Hook)) && (shared || !Files.CI.Equals(Path.GetFileName(t.Mods), "kerosene")))
+                return;
+            string why;
+            if (!Launchers.CoroqHooks(t.Switch).Concat(new[] { "" }).Any(p => Files.CI.Equals(p.Replace('/', '\\'), t.Hook)) &&
+                !Files.Text(t.Switch).Contains("ViceHook.dll"))
+                return;
+            if (!Flip(t.Switch, Launchers.Coroq(Bytes(t.Switch), t.Hook, false, out why)))
+                Batch.Notes.Add("In Coroq, open the game's page > Mods and take ViceHook.dll out. The app can't change " + t.Switch + ".");
+        }
+
+        // ---- DarlingLucia ---------------------------------------------------------------------------------------------
+        void PrepareLucia(Target t)
+        {
+            TakeSwitchedOff(t);
             if (HookRelease.VersionOf(Path.Combine(t.Root, @"bin\xinput1_4.dll")) != null)
                 Batch.Notes.Add("DarlingLucia doesn't need the loader in its bin folder. You can delete xinput1_4.dll there.");
-            const string again = " and close it, then repair Kerosene here. The installer switches mods on in its settings.";
+            const string again = " and close it, then repair Kerosene here. The app switches mods on in its settings.";
             if (!File.Exists(t.Switch))
             {
                 Batch.Notes.Add("One more step: start DarlingLucia Launcher once, wait for \"Profile switched to AUTO\"" + again);
@@ -298,7 +395,7 @@ namespace KeroseneSetup
             var now = Launchers.Lucia(file2);
             if (!Flip(t.Switch, now))
                 Batch.Notes.Add("One more step: with DarlingLucia closed, change \"allowNativeMods\": false to true in " + t.Switch +
-                                ". The installer can't change it (read-only or damaged?).");
+                                ". The app can't change it (read-only or damaged?).");
             else if (now != file2)
                 Batch.Notes.Add("DarlingLucia's mods are switched on: \"allowNativeMods\" in its settings.");
         }
@@ -307,7 +404,7 @@ namespace KeroseneSetup
         void RemoveSwitch(Target t, Dictionary<string, string> owned)
         {
             if (t.Name == "Nerr 7" && File.Exists(t.Switch) && !Flip(t.Switch, Launchers.Nerr(Bytes(t.Switch), false)))
-                Batch.Notes.Add("Turn Kerosene off in Nerr's Mods page. The installer can't change " + t.Switch + ".");
+                Batch.Notes.Add("Turn Kerosene off in Nerr's Mods page. The app can't change " + t.Switch + ".");
             if (t.Name == "DarlingLucia")
                 Batch.Notes.Add("DarlingLucia still loads mods, for others you have.");
             if (SpareShadder(t, "") == null)
@@ -316,14 +413,15 @@ namespace KeroseneSetup
             {
                 string path = SpareShadder(t, pair[1]), ours, original;
                 if (owned.TryGetValue(pair[0], out ours) && Files.Digest(path) == ours)
-                    Batch.Put(path, owned.TryGetValue(pair[0] + "-original", out original) ? Original(original) : null);
+                    Batch.Put(path, owned.TryGetValue(pair[0] + "-original", out original) ? Original(original, path) : null);
             }
             if (!File.Exists(t.Switch))
                 return;
             var file = Bytes(t.Switch);
             var now = Launchers.Shadder(file, false);
-            Files.Require(Flip(t.Switch, now), "The installer can't change this file. It's read-only or not plain text:\n" + t.Switch);
-            if (now != file)
+            if (!Flip(t.Switch, now))
+                Batch.Notes.Add("Turn Kerosene off in SHADDER's Launcher > Mods. The app can't change " + t.Switch + ".");
+            else if (now != file)
                 Batch.Notes.Add("SHADDER's Mod Menu is off now. Pick another one in SHADDER's Launcher > Mods.");
         }
     }

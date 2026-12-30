@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Kerosene Installer</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+ <div class="win">
+  <div id="caption"><div class="drag"></div><button data-do="find" aria-label="Search, Ctrl K" title="Search (Ctrl K)"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/></svg><kbd aria-hidden="true">Ctrl K</kbd></button><button data-do="win" data-a="minimise" aria-label="Minimise"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button data-do="win" data-a="maximise" aria-label="Maximise or restore"><svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg></button><button data-do="win" data-a="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div id="side"><nav id="rail" aria-label="Pages"></nav>
+   <button id="tip" data-do="tip" aria-label="Fuel Kerosene. Tips support its development. It’s free either way. Tip on Ko-fi, opens in your browser" title="ko-fi.com/kerosenemenu. A tip doesn’t unlock anything.">
+    <span class="cup"><svg viewBox="0 0 72 78" aria-hidden="true"><g class="lick">
+     <path fill="#be086e" d="M13 27 25 31 10 51zM61 17 44 28 57 48z"/><path fill="#e0007f" d="M25 31 10 51 34 50zM10 51 22 76 12 76zM57 48 46 76 61 76z"/>
+     <path fill="#ff1f5a" d="M37 1 25 31 44 28zM44 28 34 50 57 48zM10 51 34 50 22 76z"/><path fill="#ff5a1f" d="M25 31 44 28 34 50zM34 50 57 48 46 76z"/><path fill="#ffa43e" d="M34 50 22 76 46 76z"/></g></svg><img src="kofi.png" width="321" height="258" alt=""></span>
+    <span class="big" aria-hidden="true">Fuel Kerosene</span><span class="sub" aria-hidden="true">Tips support its development. It’s free either way.</span>
+    <span class="end" aria-hidden="true">Tip on Ko-fi<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg></span></button></div>
+  <canvas id="fire" aria-hidden="true"></canvas><div id="shade"></div>
+  <main id="view" tabindex="-1"></main>
+  <footer id="bar"><div class="st" role="status"><b id="bt"></b><span id="bs"></span><div class="pad" id="pad" aria-hidden="true"></div></div><button class="go" id="go" hidden></button><button class="slab" id="slab"><i></i><kbd class="y" aria-hidden="true"></kbd><em></em></button></footer>
+ </div>
+ <div id="toast" role="status"></div>
+ <dialog id="dlg"></dialog>
+</div>
+<script src="core.js"></script>
+<script src="flame.js"></script>
+<script src="pages.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

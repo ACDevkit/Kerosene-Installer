@@ -15,11 +15,16 @@ namespace KeroseneSetup
     // without any of this.
     sealed class Desktop
     {
-        internal const string AppId = "ACDevkit.KeroseneInstaller", FileName = "Kerosene-Installer.exe",
-                              Title = "Kerosene Installer";
+        // These never change: copies already out there go by them.
+        internal const string AppId = "ACDevkit.KeroseneInstaller", FileName = "Kerosene-Installer.exe";
         const string Windows = @"Software\Microsoft\Windows\CurrentVersion\";
 
         internal readonly string Folder, Shortcut, Uninstall, AppPath, Source;
+        internal Func<string, string> Publisher = Signature.Publisher;
+
+        // While the app looks after its place in Windows as it opens, and the version it replaced there, if any.
+        internal static volatile bool Settling;
+        internal static volatile string Replaced;
 
         internal string Exe
         {
@@ -33,6 +38,37 @@ namespace KeroseneSetup
             get {
                 return File.Exists(Exe);
             }
+        }
+
+        // Whether Windows Search can find it: the shortcut is there, also in a folder the player made for it.
+        internal bool Linked
+        {
+            get {
+                string menu = Path.GetDirectoryName(Shortcut);
+                if (File.Exists(Shortcut))
+                    return true;
+                try
+                {
+                    return Directory.Exists(menu) && Directory.GetFiles(menu, Path.GetFileName(Shortcut), SearchOption.AllDirectories).Length > 0;
+                }
+                catch (Exception)
+                {
+                    return false;
+                }
+            }
+        }
+
+        // There once the player was asked whether to keep the app. 1.5.0 wrote "no" into the same file, for an app that only
+        // installed: this one asks once more. Uninstalling forgets the answer, so a new download asks again.
+        internal static string Answer(string home)
+        {
+            return Path.Combine(home, "start-menu.txt");
+        }
+
+        internal static bool Asked(string home)
+        {
+            Version when;
+            return File.Exists(Answer(home)) && Version.TryParse(File.ReadAllText(Answer(home)).Trim(), out when) && when.Major >= 2;
         }
 
         // Whether the app that's running is the one on this PC, not a download.
@@ -52,8 +88,8 @@ namespace KeroseneSetup
 
         internal Desktop(string programs, string startMenu, string registry, string source)
         {
-            Folder = Path.Combine(programs, Title);
-            Shortcut = Path.Combine(startMenu, Title + ".lnk");
+            Folder = Path.Combine(programs, App.AppName);
+            Shortcut = Path.Combine(startMenu, App.AppName + ".lnk");
             Uninstall = registry + @"Uninstall\KeroseneInstaller";
             AppPath = registry + @"App Paths\" + FileName;
             Source = source;
@@ -85,7 +121,25 @@ namespace KeroseneSetup
             }
         }
 
-        // A newer download that is opened brings the app on this PC up to date. It never goes back to an older one.
+        // The version in the Start menu, and whether it's this very app.
+        internal string There
+        {
+            get {
+                return Installed ? FileVersionInfo.GetVersionInfo(Exe).ProductVersion ?? "" : null;
+            }
+        }
+
+        internal bool Same
+        {
+            get {
+                return Installed && (Running || There == App.SetupVersion && new FileInfo(Exe).Length == new FileInfo(Source).Length &&
+                                                    Files.Digest(Exe) == Files.Digest(Source));
+            }
+        }
+
+        // A newer download that is opened brings the app on this PC up to date. It never goes back to an older one. Only a
+        // signed release does this by itself: a build someone tries out waits to be asked. A shortcut that was deleted stays
+        // away, and one that's there is written again, so it opens this version and says what it does.
         internal bool Refresh()
         {
             if (!Installed)
@@ -94,18 +148,31 @@ namespace KeroseneSetup
             {
                 // It has updated itself: Installed apps still shows the version before.
                 using (var key = Registry.CurrentUser.OpenSubKey(Uninstall))
-                    if (key == null || key.GetValue("DisplayVersion") as string == Wizard.SetupVersion)
+                    if (key != null && key.GetValue("DisplayVersion") as string == App.SetupVersion)
                         return false;
                 Register();
+                Relink();
                 return true;
             }
-            Version there, here = new Version(Wizard.SetupVersion);
-            if (!Version.TryParse(FileVersionInfo.GetVersionInfo(Exe).ProductVersion, out there) || there > here ||
-                (there == here && Files.Digest(Exe) == Files.Hash(File.ReadAllBytes(Source))))
+            string publisher = Publisher(Source);
+            if (publisher == null || !SelfUpdate.SamePublisher(Publisher(Exe), publisher))
+                return false;
+            Version there, here = new Version(App.SetupVersion);
+            string was = There;
+            // One without a version is broken.
+            if (Version.TryParse(was, out there) && (there > here || there == here && Files.Digest(Exe) == Files.Digest(Source)))
                 return false;
             Copy();
             Register();
+            Relink();
+            Replaced = was;
             return true;
+        }
+
+        void Relink()
+        {
+            if (File.Exists(Shortcut))
+                Link();
         }
 
         void Copy()
@@ -122,7 +189,7 @@ namespace KeroseneSetup
                 File.Copy(Source, fresh, true);
                 Files.Require(Files.Digest(fresh) == Files.Hash(File.ReadAllBytes(Source)), "The copy doesn't match this app. Try again.");
                 if (File.Exists(Exe))
-                    File.Replace(fresh, Exe, null);
+                    Batch.Patiently(() => File.Replace(fresh, Exe, null), true);
                 else
                     File.Move(fresh, Exe);
             }
@@ -137,8 +204,8 @@ namespace KeroseneSetup
         {
             using (var key = Registry.CurrentUser.CreateSubKey(Uninstall))
             {
-                key.SetValue("DisplayName", Title);
-                key.SetValue("DisplayVersion", Wizard.SetupVersion);
+                key.SetValue("DisplayName", App.AppName);
+                key.SetValue("DisplayVersion", App.SetupVersion);
                 key.SetValue("Publisher", "ACDevkit and contributors");
                 key.SetValue("DisplayIcon", Exe + ",0");
                 key.SetValue("InstallLocation", Folder);
@@ -167,6 +234,14 @@ namespace KeroseneSetup
         internal Process Remove()
         {
             Forget();
+            foreach (string left in new[] { ".old", ".new" })  // from an update just before
+                try
+                {
+                    File.Delete(Exe + left);
+                }
+                catch (Exception)
+                {
+                }
             var after = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"),
                                              "/d /c \"(for /l %i in (1,1,30) do if exist \"%KI_EXE%\" (del /f /q \"%KI_EXE%\" 2>nul & " +
                                                  "if exist \"%KI_EXE%\" ping -n 2 127.0.0.1 >nul)) & rmdir \"%KI_DIR%\" 2>nul\"") {
@@ -201,7 +276,7 @@ namespace KeroseneSetup
                 link.SetPath(Exe);
                 link.SetWorkingDirectory(Folder);
                 link.SetIconLocation(Exe, 0);
-                link.SetDescription("Install and update Kerosene, its addons and themes");
+                link.SetDescription(App.AppAbout);
                 var key = new PropertyKey { Id = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), Number = 5 };
                 var value = new PropVariant { Type = 31, Text = Marshal.StringToCoTaskMemUni(AppId) };
                 try

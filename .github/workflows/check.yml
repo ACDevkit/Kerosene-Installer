@@ -1,5 +1,5 @@
 name: Check
-# Builds the installer and runs every check, as Build.ps1 -Test does on a PC. The EXE it makes is unsigned and for trying
+# Builds the app and runs every check, as a PC does: see "The checks" in docs/DEVELOPING.md. The EXE it makes is unsigned and for trying
 # a change out. Releases are signed separately: see "Releasing" in docs/DEVELOPING.md.
 on:
   push:
@@ -29,12 +29,18 @@ jobs:
       - name: Build and check
         shell: powershell
         run: .\Build.ps1 -Test
+      - name: Check every page
+        run: node tests/ui/check.cjs
+      - name: Check every state in the gallery
+        run: node tests/ui/gallery.cjs --check
       - name: Keep the pages it rendered
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: pages
-          path: dist/desktop-*.png
+          path: |
+            dist/ui/*.png
+            dist/gallery/pictures/*.png
           if-no-files-found: ignore
           retention-days: 14
       - name: Keep the unsigned build

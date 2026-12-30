@@ -85,7 +85,7 @@ namespace KeroseneSetup
     // the Workshop theme to start in ("ws:<id>/<file>.ini"), and the menu's Workshop switches (null: unchanged).
     sealed class WorkshopChanges
     {
-        public bool? Consent, CheckStart, AutoThemes;
+        public bool? Consent;
         public readonly List<WorkshopItem> Install = new List<WorkshopItem>();
         public readonly HashSet<string> Remove = new HashSet<string>();
         public readonly Dictionary<string, Dictionary<string, byte[]>> Data =
@@ -346,11 +346,16 @@ namespace KeroseneSetup
             return s.Length <= n ? s : s.Substring(0, n);
         }
 
-        public static Catalog Parse(byte[] index, byte[] signature)
+        static bool Signed(byte[] index, byte[] signature)
         {
             var sig = Ed25519.Hex(Files.Utf8.GetString(signature ?? new byte[0]));
-            Files.Require(sig != null && sig.Length == 64 && Keys.Any(k => Ed25519.Verify(sig, index, k)),
-                          "The Workshop's list isn't signed by kerosene.gg, so the installer won't use it.");
+            return sig != null && sig.Length == 64 && Keys.Any(k => Ed25519.Verify(sig, index, k));
+        }
+
+        public static Catalog Parse(byte[] index, byte[] signature)
+        {
+            Files.Require(Signed(index, signature),
+                          "The Workshop's list isn't signed by kerosene.gg, so the app won't use it.");
             Dictionary<string, object> root;
             try
             {
@@ -410,15 +415,20 @@ namespace KeroseneSetup
         // Kerosene) is refused, so an old list can't be replayed to hide a revocation.
         public static Catalog Load(string setupHome, IEnumerable<Target> copies)
         {
-            var index = Get("index.json", IndexMax, "catalog");
-            var sig = Get("index.json.sig", 1024, "catalog");
+            byte[] index = Get("index.json", IndexMax, "catalog"), sig = Get("index.json.sig", 1024, "catalog");
+            // A list replaced between the two downloads doesn't match its signature. Both are fetched once more, then it's refused.
+            if (!Signed(index, sig))
+            {
+                index = Get("index.json", IndexMax, "catalog");
+                sig = Get("index.json.sig", 1024, "catalog");
+            }
             var c = Parse(index, sig);
             long seen = 0;
             string mark = Path.Combine(setupHome, "workshop-sequence.txt"), digest = Files.Hash(index);
             var saved = Files.Text(mark).Trim().Split(' ');
             Int64.TryParse(saved[0], out seen);
             Files.Require(c.Sequence != seen || saved.Length < 2 || saved[1] == digest,
-                          "kerosene.gg sent a different Workshop list under a number already seen, so the installer won't use it.");
+                          "kerosene.gg sent a different Workshop list under a number already seen, so the app won't use it.");
             foreach (var t in copies)
             {
                 long s = Sequence(t);
@@ -428,7 +438,7 @@ namespace KeroseneSetup
                               "kerosene.gg sent a different Workshop list under a number " + t.Name + " has already seen.");
             }
             Files.Require(c.Sequence >= seen,
-                          "kerosene.gg sent an older Workshop list than one already seen, so the installer won't use it. Try again later.");
+                          "kerosene.gg sent an older Workshop list than one already seen, so the app won't use it. Try again later.");
             if (c.Sequence > seen || saved.Length < 2)
             {
                 try

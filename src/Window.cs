@@ -1,82 +1,88 @@
 using System;
-using System.IO;
-using System.Linq;
-using System.Threading;
-using System.Diagnostics;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
-using System.Windows.Input;
-using System.Windows.Interop;
-using System.Windows.Media;
-using System.Windows.Media.Animation;
 using System.Collections.Generic;
-using System.Windows.Media.Imaging;
-using System.Windows.Shapes;
-using Path = System.IO.Path;
-using System.Windows.Shell;
-using System.Windows.Automation;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using System.Net;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
 
-[assembly:AssemblyTitle("Kerosene Installer")]
-[assembly:AssemblyDescription("Installs Kerosene, ViceHook, addons and themes for GTA VI offline story mode")]
-[assembly:AssemblyProduct("Kerosene Installer")]
+// A 1.5.0 copy refuses an update that calls itself anything else.
+[assembly:AssemblyTitle(KeroseneSetup.App.AppName)]
+[assembly:AssemblyProduct(KeroseneSetup.App.AppName)]
 [assembly:AssemblyCompany("ACDevkit and contributors")]
-[assembly:AssemblyCopyright("Kerosene © ACDevkit and contributors. Installer by mokkamokacaffe. MIT licence.")]
-[assembly:AssemblyVersion(KeroseneSetup.Wizard.SetupVersion + ".0")]
-[assembly:AssemblyFileVersion(KeroseneSetup.Wizard.SetupVersion + ".0")]
-[assembly:AssemblyInformationalVersion(KeroseneSetup.Wizard.SetupVersion)]
+[assembly:AssemblyVersion(KeroseneSetup.App.SetupVersion + ".0")]
+[assembly:AssemblyFileVersion(KeroseneSetup.App.SetupVersion + ".0")]
+[assembly:AssemblyInformationalVersion(KeroseneSetup.App.SetupVersion)]
 
 namespace KeroseneSetup
 {
-    static class Program
+    // One window whose page (ui\) is drawn by WebView2, in one EXE. See docs\DEVELOPING.md.
+    static class App
     {
-        [STAThread]
-        public static void Main(string[] args)
+        // The app's version, and the only place it's written: the file's details, the page and the release use it. Release.ps1
+        // and the signing side read it from this file.
+        public const string SetupVersion = "2.0.0";
+        internal const string AppName = "Kerosene Installer", AppAbout = "Install and update Kerosene, add mods and play";
+
+        // Since Windows started this program, for the page and for measuring.
+        internal static double Uptime()
         {
-            bool first, remove = args.Length == 1 && args[0] == "--uninstall";  // from Installed apps
-            bool updated = SelfUpdate.Arrived(args);
+            return (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds;
+        }
+
+        [STAThread]
+        static void Main(string[] args)
+        {
+            // First, before WebView2 is looked for: without it the update from 1.5.0 has worked too, and must not be undone.
+            bool first, updated = SelfUpdate.Arrived(args), remove = args.Length == 1 && args[0] == "--uninstall";  // from Installed apps
+            System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;  // GitHub needs it
             Desktop.Identify();
-            // Still the old name, so an older copy, called Kerosene Setup, and this one can't both run and change the
-            // same folders at once.
             using (var mutex = new Mutex(false, @"Local\KeroseneSetup-Desktop"))
             {
                 try
                 {
-                    // After an update, the version before is just closing.
                     first = mutex.WaitOne(updated ? 30000 : 0);
                 }
                 catch (AbandonedMutexException)
                 {
                     first = true;
                 }
-                if (!first)
+                while (!first)
                 {
-                    if (remove)
-                        MessageBox.Show("Close Kerosene Installer first, then uninstall it.", "Kerosene Installer");
-                    else if (!Front())
-                        MessageBox.Show("Kerosene Installer is already open.", "Kerosene Installer");
-                    return;
+                    if (!remove && Front() || MessageBox.Show("Another Kerosene Installer is open. Close it, then choose OK to " + (remove ? "uninstall it." : "open this one."),
+                                                              App.AppName, MessageBoxButtons.OKCancel) != DialogResult.OK)
+                        return;
+                    try
+                    {
+                        first = mutex.WaitOne(5000);  // it may still be closing
+                    }
+                    catch (AbandonedMutexException)
+                    {
+                        first = true;
+                    }
                 }
                 if (remove)
                 {
                     Uninstall();
                     return;
                 }
+                AppDomain.CurrentDomain.AssemblyResolve += Carried.Resolve;
+                Desktop.Settling = true;
+                Task.Run(() => Settle());
+                Application.EnableVisualStyles();
+                Application.SetCompatibleTextRenderingDefault(false);
+                SetupLog.Start(Path.Combine(new Discovery(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)).Home, "Logs"));
                 try
                 {
-                    ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
-                    var d = new Discovery(
-                        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
-                    SetupLog.Start(Path.Combine(d.Home, "Logs"));
-                    new Application().Run(new Wizard(d) { updated = updated });
-                }
-                catch (Exception e)
-                {
-                    SetupLog.Failure("startup", e);
-                    MessageBox.Show(e.Message, "Kerosene Installer", MessageBoxButton.OK, MessageBoxImage.Error);
+                    Open();
                 }
                 finally
                 {
@@ -86,7 +92,28 @@ namespace KeroseneSetup
             }
         }
 
-        // Opening the app again brings up the window that's already there.
+        // Tidies up after an update, and brings the copy in the Start menu up to date with a newer release.
+        static void Settle()
+        {
+            try
+            {
+                var app = new Desktop();
+                SelfUpdate.CleanUp(app.Source);
+                if (app.Refresh())
+                    SetupLog.Write("app.update version=" + App.SetupVersion);
+            }
+            catch (Exception e)
+            {
+                SetupLog.Failure("app", e);
+            }
+            finally
+            {
+                Desktop.Settling = false;
+            }
+        }
+
+        // Opening the app again brings up the window that's already there. An older version's has to be closed first, or
+        // the player would open the new one and get the old one.
         static bool Front()
         {
             try
@@ -95,8 +122,10 @@ namespace KeroseneSetup
                 foreach (var p in Process.GetProcesses())
                     using (p)
                     {
-                        if (p.Id == me || !p.ProcessName.StartsWith("Kerosene-", StringComparison.OrdinalIgnoreCase) ||
-                            p.MainWindowHandle == IntPtr.Zero)
+                        if (p.Id == me || !p.ProcessName.StartsWith("Kerosene-", StringComparison.OrdinalIgnoreCase) || p.MainWindowHandle == IntPtr.Zero)
+                            continue;
+                        var file = FileVersionInfo.GetVersionInfo(p.MainModule.FileName);
+                        if (file.ProductName != App.AppName || new Version(file.FileMajorPart, file.FileMinorPart, file.FileBuildPart) < new Version(App.SetupVersion))
                             continue;
                         if (IsIconic(p.MainWindowHandle))
                             ShowWindow(p.MainWindowHandle, 9);
@@ -111,11 +140,9 @@ namespace KeroseneSetup
 
         static void Uninstall()
         {
-            if (MessageBox.Show("Uninstall Kerosene Installer from this PC?\n\nKerosene stays in your emulators, and so do the " +
-                                    "backups the installer made. To take Kerosene out of an emulator, open the installer and do " +
-                                    "that first.",
-                                "Kerosene Installer", MessageBoxButton.YesNo, MessageBoxImage.Question,
-                                MessageBoxResult.No) != MessageBoxResult.Yes)
+            if (MessageBox.Show("Uninstall Kerosene Installer from this PC?\n\nKerosene stays in your emulators, and so do your backups. To take " +
+                                    "Kerosene out of an emulator, open the app and do that first.",
+                                App.AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                 return;
             try
             {
@@ -125,7 +152,16 @@ namespace KeroseneSetup
             }
             catch (Exception e)
             {
-                MessageBox.Show(e.Message, "Kerosene Installer", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show(e.Message, App.AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+            Carried.Forget();
+            try
+            {
+                File.Delete(Desktop.Answer(new Discovery(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)).Home));
+            }
+            catch (Exception)
+            {
             }
         }
 
@@ -135,995 +171,502 @@ namespace KeroseneSetup
         static extern bool ShowWindow(IntPtr window, int how);
         [DllImport("user32.dll")]
         static extern bool IsIconic(IntPtr window);
+
+        // Apart from Main, so WebView2's types are only looked for once Carried.Resolve can hand them out.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static void Open()
+        {
+            Application.Run(new Frame());
+        }
     }
 
-    sealed partial class Wizard : Window
+    // WebView2's two files, carried in this EXE as webview2.zip.
+    static class Carried
     {
-        public const double W = 970, H = 690;
-        // The installer's version, and the only place it's written: the file's details, the preview and the release use it.
-        public const string SetupVersion = "1.5.0";
-        internal const string Discord = "https://discord.gg/sDN7XhsYy7", Fluxer = "https://fluxer.gg/FzUNNmdM";
-        readonly StackPanel page = new StackPanel(), steps = new StackPanel(), buttons = Bar(), footLeft = Bar();
-        readonly ScrollViewer scroll = new ScrollViewer();
-        readonly Grid body = new Grid(), layer = new Grid();
-        Grid rail;
-        readonly StackPanel caption = Bar();
-        Button helpButton, updateButton;
-        SelfUpdate newer;        // a newer installer, once GitHub has said there is one
-        internal bool updated;  // this is the first start after an update
-        readonly TextBlock heading = new TextBlock(), lead = new TextBlock(), hint = new TextBlock();
-        readonly LinearGradientBrush shade = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
-        internal string StepText = "";
-        Button primary;
-        Button goBack;
-        Action dismiss;
-        bool editing;
-        bool working;
-        FrameworkElement focusNext;  // what the next page focuses first, when not its first control
-        // Busy with a scan, a check or an install. The wall rests while it is, and starts again when it's done.
-        bool busy
-        {
-            get {
-                return working;
-            }
-            set {
-                working = value;
-                if (updateButton != null)
-                    updateButton.IsEnabled = !value && dismiss == null;
-                UpdateMotion();
-            }
-        }
-        bool closeWhenIdle;
-        bool closeConfirmed;
-        readonly bool testing;
-        CancellationTokenSource cancellation;
+        const string Core = "Microsoft.Web.WebView2.Core", Loader = "WebView2Loader.dll";
+        static Assembly core;
 
-        // ---- Text in the roles of DESIGN.md -----------------------------------------------------------------------
-        static StackPanel Bar()
+        internal static readonly string Home =
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Kerosene\Installer");
+
+        static byte[] Read(string name)
         {
-            return new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        }
-        static TextBlock Body(string s, Brush color = null, double size = 14)
-        {
-            return new TextBlock { Text = s, FontFamily = K.Sans, FontSize = size, LineHeight = size + 6,
-                                   Foreground = color ?? K.Text, TextWrapping = TextWrapping.Wrap };
-        }
-        static TextBlock Small(string s, Brush color = null)
-        {
-            return Body(s, color ?? K.Muted, 12.5);
-        }
-        static TextBlock Strong(string s, double size = 15, Brush color = null)
-        {
-            var t = Body(s, color, size);
-            t.FontWeight = FontWeights.SemiBold;
-            return t;
-        }
-        static TextBlock Mono(string s, Brush color = null)
-        {
-            return new TextBlock { Text = s, FontFamily = K.Mono, FontSize = 12, Foreground = color ?? K.Faint,
-                                   TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = s,
-                                   Margin = new Thickness(0, 3, 0, 0) };
-        }
-        static TextBlock Mark(string glyph, double size = 14, Brush color = null)
-        {
-            return new TextBlock { Text = glyph, FontFamily = K.Icons, FontSize = size, Foreground = color ?? K.Muted,
-                                   VerticalAlignment = VerticalAlignment.Center };
-        }
-        static Border Keycap(string s)
-        {
-            return new Border { BorderBrush = K.Text, BorderThickness = new Thickness(1.5, 1.5, 1.5, 3),
-                                CornerRadius = new CornerRadius(3), Padding = new Thickness(7, 1, 7, 1),
-                                Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center,
-                                Child = new TextBlock { Text = s, FontFamily = K.Mono, FontSize = 12.5,
-                                                        Foreground = K.Text } };
-        }
-        static Grid Columns(params double[] widths)
-        {
-            var g = new Grid();
-            foreach (var w in widths)
-                g.ColumnDefinitions.Add(new ColumnDefinition {
-                    Width = w < 0 ? GridLength.Auto : w == 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(w) });
-            return g;
-        }
-        static void Put(Grid g, UIElement e, int col = 0, int row = 0)
-        {
-            Grid.SetColumn(e, col);
-            Grid.SetRow(e, row);
-            g.Children.Add(e);
-        }
-        static void Row(Grid g, double size = 0)
-        {
-            g.RowDefinitions.Add(new RowDefinition {
-                Height = size == 0 ? new GridLength(1, GridUnitType.Star) : size < 0 ? GridLength.Auto : new GridLength(size) });
-        }
-        static BitmapImage Picture(string name)
-        {
-            var bmp = new BitmapImage();
-            using (var ms = new MemoryStream(Release.Resource(name)))
+            using (var zip = new ZipArchive(new MemoryStream(Release.Resource("webview2.zip"))))
+            using (var from = zip.GetEntry(name).Open())
+            using (var to = new MemoryStream())
             {
-                bmp.BeginInit();
-                bmp.CacheOption = BitmapCacheOption.OnLoad;
-                bmp.StreamSource = ms;
-                bmp.EndInit();
+                from.CopyTo(to);
+                return to.ToArray();
             }
-            bmp.Freeze();
-            return bmp;
         }
 
-        // ---- The window ---------------------------------------------------------------------------------------------
-        public Wizard(Discovery d, bool test = false)
+        // The .NET half never touches the disk.
+        internal static Assembly Resolve(object sender, ResolveEventArgs e)
         {
-            testing = test;
-            discovery = d;
-            K.Load();
-            K.Apply(this);
-            Title = "Kerosene Installer";
-            Icon = Picture("icon.png");
-            FontFamily = K.Sans;
-            FontSize = 14;
-            Foreground = K.Text;
-            Background = K.Surface;
-            TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
-            WindowStartupLocation = WindowStartupLocation.CenterScreen;
-            ResizeMode = ResizeMode.CanMinimize;
-            Width = Math.Min(W, SystemParameters.WorkArea.Width);
-            Height = Math.Min(H, SystemParameters.WorkArea.Height);
-            UseLayoutRounding = true;
-            SnapsToDevicePixels = true;
-            WindowChrome.SetWindowChrome(this, new WindowChrome { CaptionHeight = 40, ResizeBorderThickness = new Thickness(0),
-                                                                  GlassFrameThickness = new Thickness(0, 0, 0, 1),
-                                                                  CornerRadius = new CornerRadius(0),
-                                                                  UseAeroCaptionButtons = false });
-            SourceInitialized += (s, e) => Frame();
+            if (new AssemblyName(e.Name).Name != Core)
+                return null;
+            return core ?? (core = Assembly.Load(Read(Core + ".dll")));
+        }
 
-            var root = new Grid { Background = K.Surface };
-            root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(268) });
-            root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            rail = Rail();
-            Put(root, rail);
-            Put(root, Main(), 1);
-            layer.Visibility = Visibility.Collapsed;
-            layer.Background = K.Scrim;
-            Grid.SetColumnSpan(layer, 2);
-            root.Children.Add(layer);
-            // The caption buttons stay above dialogs: the window can always be minimised or closed.
-            Put(root, caption, 1);
-            Content = root;
-
-            Closing += (s, e) =>
+        // WebView2's own files on this PC: its cache, and the choices made in Settings. Backups are kept elsewhere.
+        internal static void Forget()
+        {
+            try
             {
-                if (busy)
-                {
-                    e.Cancel = true;
-                    Stop();
-                }
-                else if (editing && !closeWhenIdle && !closeConfirmed && !testing)
-                {
-                    e.Cancel = true;
-                    Dialog("Close the installer?", "Nothing has been installed. The choices you made here won't be kept.",
-                           "Close installer", () =>
-                           {
-                               closeConfirmed = true;
-                               Dispatcher.BeginInvoke(new Action(Close));
-                           }, "Keep going");
-                }
+                Files.NoLinks(Home);
+                if (Directory.Exists(Home))
+                    Directory.Delete(Home, true);
+            }
+            catch (Exception)
+            {
+                // Still in use, or not ours to delete. It's only a cache.
+            }
+        }
+
+        // Windows only loads the native half from a file. It's written once, and checked before every use.
+        internal static string LoaderFolder()
+        {
+            var bytes = Read(Loader);
+            string hash = Files.Hash(bytes), folder = Path.Combine(Home, "loader-" + hash.Substring(0, 12)),
+                   file = Path.Combine(folder, Loader);
+            if (!File.Exists(file) || !Files.CI.Equals(Files.Digest(file), hash))
+            {
+                Directory.CreateDirectory(folder);
+                File.WriteAllBytes(file, bytes);
+            }
+            return folder;
+        }
+    }
+
+    sealed class Frame : Form
+    {
+        internal const string Origin = "https://app.kerosene.invalid";  // never looked up: every request is answered here
+        const int Edge = 4;  // the strip above the page that resizes the window
+        static readonly Color Base = Color.FromArgb(13, 9, 24);
+
+        // The only files the page can ask for: address, resource, type.
+        static readonly Dictionary<string, string[]> Served = new Dictionary<string, string[]> {
+            { "/", new[] { "ui-index.html", "text/html; charset=utf-8" } },
+            { "/app.css", new[] { "ui-app.css", "text/css; charset=utf-8" } },
+            { "/core.js", new[] { "ui-core.js", "text/javascript; charset=utf-8" } },
+            { "/flame.js", new[] { "ui-flame.js", "text/javascript; charset=utf-8" } },
+            { "/pages.js", new[] { "ui-pages.js", "text/javascript; charset=utf-8" } },
+            { "/app.js", new[] { "ui-app.js", "text/javascript; charset=utf-8" } },
+            { "/logo.png", new[] { "logo.png", "image/png" } },
+            { "/kofi.png", new[] { "kofi.png", "image/png" } },
+            { "/display-800.woff2", new[] { "ui-display-800.woff2", "font/woff2" } },
+            { "/sans-400.woff2", new[] { "ui-sans-400.woff2", "font/woff2" } },
+            { "/sans-600.woff2", new[] { "ui-sans-600.woff2", "font/woff2" } },
+            { "/sans-wide-700.woff2", new[] { "ui-sans-wide-700.woff2", "font/woff2" } },
+            { "/mono-400.woff2", new[] { "ui-mono-400.woff2", "font/woff2" } },
+        };
+
+        CoreWebView2Environment environment;
+        CoreWebView2Controller controller;
+        double painted;
+        int crashes;
+        bool settling, loaded;
+        bool plain;  // with Windows' own title bar, when there's no page to draw one
+
+        internal Frame()
+        {
+            Text = App.AppName;
+            using (var s = new MemoryStream(Release.Resource("icon.png")))
+            using (var picture = new Bitmap(s)) Icon = Icon.FromHandle(picture.GetHicon());
+            BackColor = Base;
+            ForeColor = Color.FromArgb(243, 239, 248);
+            AutoScaleMode = AutoScaleMode.None;
+            StartPosition = FormStartPosition.Manual;
+            var area = Screen.PrimaryScreen.WorkingArea;
+            int w = Math.Min(Scaled(1120), area.Width), h = Math.Min(Scaled(720), area.Height);
+            Bounds = new Rectangle(area.X + (area.Width - w) / 2, area.Y + (area.Height - h) / 2, w, h);
+            MinimumSize = new Size(Math.Min(Scaled(720), area.Width), Math.Min(Scaled(520), area.Height));
+            bridge.Progress = Progress;
+            bridge.Playing = game => BeginInvoke(new Action(() => Tell(new { game })));
+            bridge.Fetched = fetched => BeginInvoke(new Action(() => Tell(new { fetched })));
+            bridge.Found = found => BeginInvoke(new Action(() => Tell(new { found })));
+            Shown += async (s, e) => await Open();
+        }
+
+        // Form.DeviceDpi always says 96 here: it needs a config file beside the EXE.
+        uint Dpi
+        {
+            get { return IsHandleCreated ? GetDpiForWindow(Handle) : GetDpiForSystem(); }
+        }
+
+        int Scaled(int n)
+        {
+            return n * (int)Dpi / 96;
+        }
+
+        // ---- The page -----------------------------------------------------------------------------------------------
+        async Task Open()
+        {
+            Controls.Clear();
+            Exception why = null;
+            try
+            {
+                await Browser();
+            }
+            catch (Exception e)
+            {
+                why = e;
+            }
+            if (why != null && !IsDisposed)
+                Without(why);
+        }
+
+        async Task Browser()
+        {
+            if (!loaded)
+                CoreWebView2Environment.SetLoaderDllFolderPath(Carried.LoaderFolder());  // only allowed once
+            loaded = true;
+            CoreWebView2Environment.GetAvailableBrowserVersionString();  // throws when WebView2 is missing
+            environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Carried.Home, "WebView2"));
+            controller = await environment.CreateCoreWebView2ControllerAsync(Handle);
+            Bar(false);
+            controller.DefaultBackgroundColor = Base;
+            Fit();
+            var web = controller.CoreWebView2;
+            var s = web.Settings;
+            s.AreDevToolsEnabled = s.AreDefaultContextMenusEnabled = s.AreDefaultScriptDialogsEnabled = s.AreHostObjectsAllowed =
+                s.AreBrowserAcceleratorKeysEnabled = s.IsStatusBarEnabled = s.IsGeneralAutofillEnabled =
+                    s.IsPasswordAutosaveEnabled = s.IsSwipeNavigationEnabled = s.IsBuiltInErrorPageEnabled = false;
+            s.IsNonClientRegionSupportEnabled = true;  // the page's title bar drags the window
+            web.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
+            web.WebResourceRequested += Serve;
+            web.NavigationStarting += (o, e) => e.Cancel = e.Uri != Origin + "/";
+            web.FrameNavigationStarting += (o, e) => e.Cancel = true;
+            web.NewWindowRequested += (o, e) => e.Handled = true;
+            web.DownloadStarting += (o, e) => e.Cancel = true;
+            web.PermissionRequested += (o, e) => e.State = CoreWebView2PermissionState.Deny;
+            web.WebMessageReceived += Asked;
+            web.ProcessFailed += (o, e) =>
+            {
+                bool page = e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited;
+                if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited || page && ++crashes > 2)
+                    BeginInvoke(new Action(() => Without(new IOException("WebView2 stopped."))));
+                else if (page)
+                    web.Reload();
             };
-            PreviewKeyDown += (s, e) =>
+            web.Navigate(Origin + "/");
+        }
+
+        // From inside the EXE. The only other thing is a Workshop picture, which the engine fetches and checks itself.
+        async void Serve(object sender, CoreWebView2WebResourceRequestedEventArgs e)
+        {
+            string path = e.Request.Uri.StartsWith(Origin + "/", StringComparison.Ordinal) && e.Request.Method == "GET"
+                              ? e.Request.Uri.Substring(Origin.Length) : "";
+            string[] file;
+            if (Served.TryGetValue(path, out file))
+                e.Response = Reply(Release.Resource(file[0]), file[1]);
+            else if (path.StartsWith("/thumb/", StringComparison.Ordinal))
+                using (e.GetDeferral())
+                {
+                    byte[] picture = null;
+                    try
+                    {
+                        picture = await Task.Run(() => Workshop.Thumb(path.Substring(7)));
+                    }
+                    catch (Exception)
+                    {
+                    }
+                    e.Response = Reply(picture, "image/png");
+                }
+            else
+                e.Response = Reply(null, null);
+        }
+
+        CoreWebView2WebResourceResponse Reply(byte[] bytes, string type)
+        {
+            return bytes == null
+                       ? environment.CreateWebResourceResponse(null, 403, "Forbidden", "")
+                       : environment.CreateWebResourceResponse(new MemoryStream(bytes), 200, "OK",
+                             "Content-Type: " + type + "\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'none'; " +
+                                 "script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'");
+        }
+
+        // {"id": 3, "ask": "scan"} from the page. Bridge has the fixed list of what can be asked. Anything else is ignored.
+        async void Asked(object sender, CoreWebView2WebMessageReceivedEventArgs e)
+        {
+            if (e.Source != Origin + "/")
+                return;
+            Dictionary<string, object> m;
+            try
             {
-                if (e.Key == Key.Escape)
+                string text = e.TryGetWebMessageAsString();
+                m = text.Length > 65536 ? null : new JavaScriptSerializer().DeserializeObject(text) as Dictionary<string, object>;
+            }
+            catch (ArgumentException)
+            {
+                return;
+            }
+            object id, ask;
+            if (m == null || !m.TryGetValue("id", out id) || !(id is int) || !m.TryGetValue("ask", out ask) || !(ask is string))
+                return;
+            switch ((string)ask)
+            {
+            case "painted":
+                if (painted == 0)
                 {
-                    e.Handled = true;
-                    if (dismiss != null)
-                        Dismiss();
-                    else if (busy)
-                        Stop();
-                    else if (goBack != null)
-                        goBack.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    else
-                        Close();
+                    painted = App.Uptime();
+                    controller.MoveFocus(CoreWebView2MoveFocusReason.Programmatic);
                 }
-                else if (e.Key == Key.Enter && dismiss == null && primary != null && primary.IsEnabled &&
-                         !(Keyboard.FocusedElement is ButtonBase) && !(Keyboard.FocusedElement is TextBox))
+                return;
+            case "minimise":
+                WindowState = FormWindowState.Minimized;
+                return;
+            case "maximise":
+                WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized;
+                return;
+            case "close":
+                BeginInvoke(new Action(Close));
+                return;
+            }
+            // A dropped file's path is known to WebView2, and never to the page.
+            var brought = (string)ask == "own" ? e.AdditionalObjects.OfType<CoreWebView2File>().Select(f => f.Path).ToList() : null;
+            object data = null;
+            string failed = null, webview = environment.BrowserVersionString;  // WebView2 only answers on this thread
+            try
+            {
+                if ((string)ask == "addfolder")
                 {
-                    e.Handled = true;
-                    primary.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    string folder = Picker.Folder(Handle, "Choose the folder you start the game from", "Choose folder");
+                    data = folder == null ? null : await Task.Run(() => bridge.Add(folder));
                 }
-            };
-            if (!test)
-                Loaded += async (s, e) =>
+                else if ((string)ask == "program")
                 {
-                    var look = LookForUpdate(System.Threading.Tasks.Task.Run(() => SelfUpdate.Newer()));
-                    await Scan(false, true);
-                    if (updated && !busy && !editing && origin == null)
-                        hint.Text = "Kerosene Installer is now " + SetupVersion + ".";
-                    await Settle();
-                    await look;
-                };
-            Welcome();
+                    string program = Program();
+                    data = program == null ? null : await Task.Run(() => bridge.Choose(m, program));
+                }
+                else if ((string)ask == "own" || (string)ask == "ownfiles" || (string)ask == "ownfolder")
+                {
+                    var paths = brought ?? ((string)ask == "ownfiles" ? OwnFiles() : new[] { Picker.Folder(Handle, "Choose the folder of an addon or theme", "Choose folder") }.Where(p => p != null).ToList());
+                    data = paths.Count == 0 ? null : await Task.Run(() => bridge.Bring(m, paths));
+                }
+                else if ((string)ask == "copylog")
+                {
+                    var log = await Task.Run(() => bridge.Answer("log", m, webview)) as string;
+                    if (!String.IsNullOrEmpty(log))
+                        Clipboard.SetDataObject(log, true, 5, 100);  // another program can hold it for a moment
+                }
+                else
+                    data = await Task.Run(() => bridge.Answer((string)ask, m, webview));
+            }
+            catch (Exception x)
+            {
+                failed = x.Message;
+            }
+            Tell(new { id, data, failed });
+            if ((string)ask == "appupdate" && failed == null && new { done = true }.Equals(data))
+                leaving = true;  // the new version runs, and waits for this window to close
+            if (leaving && !bridge.Busy)
+                Close();
+        }
+        readonly Bridge bridge = new Bridge();
+
+        string Program()
+        {
+            using (var d = new OpenFileDialog { Title = "Choose the program you start it with", Filter = "Programs and start files|*.exe;*.cmd;*.bat", CheckFileExists = true, RestoreDirectory = true })
+                return d.ShowDialog(this) == DialogResult.OK ? d.FileName : null;
+        }
+
+        List<string> OwnFiles()
+        {
+            using (var d = new OpenFileDialog { Title = "Choose addons or themes", Filter = "Addons and themes|*.zip;*.asi;*.ini", Multiselect = true, CheckFileExists = true, RestoreDirectory = true })
+                return d.ShowDialog(this) == DialogResult.OK ? d.FileNames.ToList() : new List<string>();
+        }
+
+        void Tell(object what)
+        {
+            if (!IsDisposed && controller != null)
+                controller.CoreWebView2.PostWebMessageAsJson(new JavaScriptSerializer { MaxJsonLength = 16 << 20 }.Serialize(what));
+        }
+
+        // Comes from the thread that writes the files, and never makes it wait. At most 30 a second, and always the last.
+        readonly Stopwatch since = Stopwatch.StartNew();
+        void Progress(int percent, string file)
+        {
+            if (percent < 100 && since.ElapsedMilliseconds < 33)
+                return;
+            since.Restart();
+            BeginInvoke(new Action(() => Tell(new { progress = new object[] { percent, file } })));
+        }
+
+        // Files are never left half written. The page asks whether to stop. Without a page, or when Windows shuts down,
+        // everything goes back first and then the window closes.
+        bool leaving;
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            base.OnFormClosing(e);
+            if (!bridge.Busy)
+                return;
+            e.Cancel = true;
+            if (controller != null && e.CloseReason == CloseReason.UserClosing && !bridge.Renewing)
+            {
+                Tell(new { closing = true });
+                return;
+            }
+            leaving = true;
+            bridge.Stop();
+        }
+
+        // ---- Without WebView2 ---------------------------------------------------------------------------------------
+        // Windows' own controls, since there's no page to draw on.
+        void Without(Exception why)
+        {
+            if (controller != null)
+            {
+                controller.Close();
+                controller = null;
+            }
+            Controls.Clear();
+            Bar(true);
+            bool missing = why is WebView2RuntimeNotFoundException;
+            var all = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false,
+                                            AutoScroll = true, Padding = new Padding(Scaled(56), Scaled(64), Scaled(56), Scaled(40)) };
+            Action<string, int, FontStyle, Color, int> say = (text, size, style, color, gap) => all.Controls.Add(new Label {
+                Text = text, AutoSize = true, MaximumSize = new Size(Scaled(560), 0), ForeColor = color, UseMnemonic = false,
+                Font = new Font("Segoe UI", Scaled(size), style, GraphicsUnit.Pixel),
+                Margin = new Padding(0, 0, 0, Scaled(gap)) });
+            var muted = Color.FromArgb(173, 164, 190);
+            say(missing ? "One Windows part is missing" : "The window couldn't open", 30, FontStyle.Bold, ForeColor, 14);
+            say(missing ? "Kerosene Installer draws its window with Microsoft Edge WebView2, and this PC doesn't have it. It's free, from " +
+                              "Microsoft, and about 2 MB to download. Install it, then press Try again."
+                        : why.Message, 16, FontStyle.Regular, muted, 10);
+            say("Kerosene in your emulators keeps working either way.", 16, FontStyle.Regular, muted, 26);
+            var row = new FlowLayoutPanel { AutoSize = true, Margin = Padding.Empty, WrapContents = true };
+            if (missing)
+                row.Controls.Add(Press("Get WebView2 from Microsoft", true, () => Process.Start(new ProcessStartInfo(
+                    "https://go.microsoft.com/fwlink/p/?LinkId=2124703") { UseShellExecute = true })));
+            row.Controls.Add(Press("Try again", !missing, async () => await Open()));
+            row.Controls.Add(Press("Close", false, Close));
+            all.Controls.Add(row);
+            Controls.Add(all);
+            row.Controls[0].Select();
+        }
+
+        Button Press(string text, bool main, Action action)
+        {
+            var b = new Button { Text = text, AutoSize = true, FlatStyle = FlatStyle.Flat, MinimumSize = new Size(0, Scaled(44)),
+                                 Padding = new Padding(Scaled(14), 0, Scaled(14), 0), Margin = new Padding(0, 0, Scaled(10), Scaled(10)),
+                                 Font = new Font("Segoe UI", Scaled(15), FontStyle.Bold, GraphicsUnit.Pixel),
+                                 BackColor = main ? Color.FromArgb(255, 31, 90) : Color.FromArgb(42, 32, 64),
+                                 ForeColor = main ? Color.FromArgb(22, 15, 32) : ForeColor };
+            b.FlatAppearance.BorderSize = Scaled(2);
+            b.FlatAppearance.BorderColor = b.BackColor;
+            b.GotFocus += (s, e) => b.FlatAppearance.BorderColor = Color.White;
+            b.LostFocus += (s, e) => b.FlatAppearance.BorderColor = b.BackColor;
+            b.Click += (s, e) => action();
+            return b;
+        }
+
+        void Bar(bool windows)
+        {
+            if (plain == windows)
+                return;
+            plain = windows;
+            SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0, 0x37);  // only has Windows work out the frame again
+        }
+
+        // ---- The frame ----------------------------------------------------------------------------------------------
+        void Fit()
+        {
+            if (controller == null)
+                return;
+            // A minimised window draws nothing at all, also when it starts that way.
+            bool seen = WindowState != FormWindowState.Minimized;
+            if (controller.IsVisible != seen)
+                controller.IsVisible = seen;
+            if (!seen)
+                return;
+            int top = WindowState == FormWindowState.Maximized ? 0 : Scaled(Edge);
+            controller.Bounds = new Rectangle(0, top, ClientSize.Width, Math.Max(0, ClientSize.Height - top));
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            Fit();
+        }
+
+        // The page knows where the window is, so the fire leans when it's dragged.
+        protected override void OnMove(EventArgs e)
+        {
+            base.OnMove(e);
+            if (controller != null)
+                controller.NotifyParentWindowPositionChanged();
+        }
+
+        // Windows has the right size already when a window is restored. Windows Forms then adds a title bar that isn't there.
+        protected override void SetBoundsCore(int x, int y, int width, int height, BoundsSpecified specified)
+        {
+            if (plain || !settling)
+                base.SetBoundsCore(x, y, width, height, specified);
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            if (controller != null)
+                controller.Close();
+            base.OnFormClosed(e);
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            int dark = 1, round = 2, border = 0x0040202A;
+            DwmSetWindowAttribute(Handle, 20, ref dark, 4);
+            DwmSetWindowAttribute(Handle, 33, ref round, 4);
+            DwmSetWindowAttribute(Handle, 34, ref border, 4);
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            const int CalcSize = 0x83, HitTest = 0x84, Moved = 0x3, DpiChanged = 0x2E0;
+            if (!plain && m.Msg == CalcSize && m.WParam != IntPtr.Zero)
+            {
+                // Windows' own borders and snapping stay. Only its title bar goes.
+                int top = Marshal.ReadInt32(m.LParam, 4);
+                base.WndProc(ref m);
+                if (IsZoomed(Handle))
+                    top += GetSystemMetricsForDpi(33, Dpi) + GetSystemMetricsForDpi(92, Dpi);
+                Marshal.WriteInt32(m.LParam, 4, top);
+                return;
+            }
+            bool before = settling;  // messages arrive inside one another
+            settling |= m.Msg == 0x47;  // WM_WINDOWPOSCHANGED
+            base.WndProc(ref m);
+            settling = before;
+            if (!plain && m.Msg == HitTest && (int)m.Result == 1 && WindowState == FormWindowState.Normal &&
+                PointToClient(new Point((short)(long)m.LParam, (short)((long)m.LParam >> 16))).Y < Scaled(Edge))
+                m.Result = (IntPtr)12;
+            else if (m.Msg == Moved && controller != null)
+                controller.NotifyParentWindowPositionChanged();
+            else if (m.Msg == DpiChanged)
+            {
+                var r = (Rect)Marshal.PtrToStructure(m.LParam, typeof(Rect));
+                Bounds = Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
+            }
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct Rect
+        {
+            public int Left, Top, Right, Bottom;
         }
 
         [DllImport("dwmapi.dll")]
         static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
-
-        // A dark frame, Windows 11 corners and a border in the rail's colour. Older Windows ignores what it lacks.
-        void Frame()
-        {
-            try
-            {
-                var hwnd = new WindowInteropHelper(this).Handle;
-                int dark = 1, round = 2, border = K.Contrast ? -1 : 0x0040202A;
-                DwmSetWindowAttribute(hwnd, 20, ref dark, 4);
-                DwmSetWindowAttribute(hwnd, 33, ref round, 4);
-                if (!K.Contrast)
-                    DwmSetWindowAttribute(hwnd, 34, ref border, 4);
-            }
-            catch (Exception)
-            {
-            }
-        }
-
-        // The left rail: the sunset, the logo, and the steps drawn like rows of the menu.
-        Grid Rail()
-        {
-            var rail = new Grid { ClipToBounds = true, Background = K.Base };
-            // The rail's art fades into its base colour where the steps are. Contrast themes show no art.
-            shade.GradientStops.Add(new GradientStop(Color.FromArgb(0, 13, 9, 24), 0.5));
-            shade.GradientStops.Add(new GradientStop(Color.FromArgb(255, 13, 9, 24), 0.72));
-            if (!K.Contrast)
-            {
-                rail.Children.Add(Wall());
-                // The logo keeps a dark ground of its own; lower down, the steps get theirs from the shade.
-                var top = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
-                top.GradientStops.Add(new GradientStop(Color.FromArgb(235, 13, 9, 24), 0));
-                top.GradientStops.Add(new GradientStop(Color.FromArgb(200, 13, 9, 24), 0.12));
-                top.GradientStops.Add(new GradientStop(Color.FromArgb(0, 13, 9, 24), 0.3));
-                rail.Children.Add(new Rectangle { Fill = top, IsHitTestVisible = false });
-                rail.Children.Add(new Rectangle { Fill = shade, IsHitTestVisible = false });
-            }
-            var logo = new Image { Source = Picture("logo.png"), Stretch = Stretch.Uniform, Width = 204,
-                                   HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
-                                   Margin = new Thickness(30, 52, 0, 0) };
-            RenderOptions.SetBitmapScalingMode(logo, BitmapScalingMode.HighQuality);
-            AutomationProperties.SetName(logo, "Kerosene");
-            rail.Children.Add(logo);
-            steps.VerticalAlignment = VerticalAlignment.Bottom;
-            steps.Margin = new Thickness(0, 0, 0, 78);
-            rail.Children.Add(steps);
-            // The rail's foot: only the site, bottom left.
-            var site = new Button { Content = "kerosene.gg", Style = Look("K.Link"), FontSize = 13,
-                                    HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom,
-                                    Margin = new Thickness(30, 0, 0, 22) };
-            site.Click += (s, e) => Open("https://kerosene.gg/");
-            AutomationProperties.SetName(site, "Open kerosene.gg in your browser");
-            rail.Children.Add(site);
-            return rail;
-        }
-
-        // ---- The rail's moving wall (docs/DESIGN.md) --------------------------------------------------------------
-        // Real panels of the menu drifting in two tilted columns, as the Workshop's header on kerosene.gg drifts its
-        // listings. Each column holds its panels twice and moves exactly one set's height, so the loop never shows.
-        readonly List<AnimationClock> drift = new List<AnimationClock>();
-        internal static readonly string[][] WallColumns = {
-            new[] { "main", "car", "favorites", "about", "weapons" }, new[] { "search", "sports", "duke", "spawner" } };
-
-        FrameworkElement Wall()
-        {
-            const double width = 156, gap = 12, rail = 268;
-            // The canvas is the rail's own width (WPF won't centre a wider child); the columns overhang it evenly.
-            var wall = new Canvas { Width = rail, Height = 900, IsHitTestVisible = false, Opacity = 0.55,
-                                    VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -60, 0, 0),
-                                    // Tilted around the part people see (behind the logo and the top half), so it stays centred there.
-                                    RenderTransformOrigin = new Point(0.5, 0.29), RenderTransform = new RotateTransform(-6) };
-            double left = (rail - (2 * width + gap)) / 2;
-            for (int c = 0; c < WallColumns.Length; c++)
-            {
-                var column = new StackPanel();
-                double set = 0;
-                for (int copy = 0; copy < 2; copy++)
-                    foreach (var name in WallColumns[c])
-                    {
-                        var picture = Picture("panel-" + name + ".png");
-                        double height = Math.Round(width * picture.PixelHeight / picture.PixelWidth);
-                        var image = new Image { Source = picture, Width = width, Height = height, Stretch = Stretch.Fill,
-                                                Margin = new Thickness(0, 0, 0, gap) };
-                        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
-                        column.Children.Add(image);
-                        if (copy == 0)
-                            set += height + gap;
-                    }
-                var move = new TranslateTransform();
-                column.RenderTransform = move;
-                Canvas.SetLeft(column, left + c * (width + gap));
-                wall.Children.Add(column);
-                // Up in one column, down in the other, at speeds that never line up: about 18 and 12 pixels a second.
-                var run = new DoubleAnimation(c == 0 ? 0 : -set, c == 0 ? -set : 0, TimeSpan.FromSeconds(c == 0 ? 70 : 95)) {
-                    RepeatBehavior = RepeatBehavior.Forever };
-                Timeline.SetDesiredFrameRate(run, 30);
-                var clock = run.CreateClock();
-                move.ApplyAnimationClock(TranslateTransform.YProperty, clock);
-                drift.Add(clock);
-            }
-            Activated += (s, e) => UpdateMotion();
-            Deactivated += (s, e) => UpdateMotion();
-            StateChanged += (s, e) => UpdateMotion();
-            SystemParameters.StaticPropertyChanged += (s, e) => Dispatcher.BeginInvoke(new Action(UpdateMotion));
-            return wall;
-        }
-
-        // It moves only when Windows animates, the window is in front, and the installer isn't busy.
-        internal bool Moving { get; private set; }
-        void UpdateMotion()
-        {
-            if (drift.Count == 0)
-                return;
-            bool allowed = SystemParameters.ClientAreaAnimation && !testing;
-            bool run = allowed && IsActive && WindowState != WindowState.Minimized && !busy;
-            foreach (var clock in drift)
-                if (clock.Controller != null)
-                {
-                    if (run)
-                        clock.Controller.Resume();
-                    else
-                        clock.Controller.Pause();
-                }
-            Moving = run;
-        }
-
-        Grid Main()
-        {
-            Row(body, 40);
-            Row(body, -1);
-            Row(body);
-            Row(body, 76);
-            caption.HorizontalAlignment = HorizontalAlignment.Right;
-            caption.VerticalAlignment = VerticalAlignment.Top;
-            var help = helpButton = CaptionButton(Glyph.Help, "Help", Help);
-            help.FontSize = 13;
-            // Only there when there's something to update to. It never opens anything by itself.
-            updateButton = CaptionButton(Glyph.Download, "Update the installer", OfferUpdate);
-            updateButton.FontSize = 13;
-            updateButton.Foreground = K.Accent;
-            updateButton.Visibility = Visibility.Collapsed;
-            caption.Children.Add(updateButton);
-            caption.Children.Add(help);
-            caption.Children.Add(CaptionButton(Glyph.Minimize, "Minimise", () => WindowState = WindowState.Minimized));
-            var close = CaptionButton(Glyph.Close, "Close installer", Close);
-            close.Style = Look("K.CaptionClose");
-            caption.Children.Add(close);
-            var top = new StackPanel { Margin = new Thickness(40, 18, 40, 0) };
-            heading.FontFamily = K.Display;
-            heading.FontWeight = FontWeights.ExtraBold;
-            heading.FontSize = 36;
-            heading.LineHeight = 36;
-            heading.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
-            heading.Foreground = K.Text;
-            heading.TextWrapping = TextWrapping.Wrap;
-            AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level1);
-            lead.FontFamily = K.Sans;
-            lead.FontSize = 14.5;
-            lead.LineHeight = 21;
-            lead.Foreground = K.Muted;
-            lead.TextWrapping = TextWrapping.Wrap;
-            lead.MaxWidth = 580;
-            lead.HorizontalAlignment = HorizontalAlignment.Left;
-            lead.Margin = new Thickness(0, 10, 0, 0);
-            top.Children.Add(heading);
-            top.Children.Add(lead);
-            Put(body, top, 0, 1);
-            scroll.Content = page;
-            scroll.Focusable = false;
-            scroll.Margin = new Thickness(40, 20, 14, 0);
-            page.Margin = new Thickness(0, 0, 26, 24);
-            scroll.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
-            scroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
-            Put(body, scroll, 0, 2);
-            var foot = Columns(-1, 0, -1);
-            foot.Margin = new Thickness(26, 0, 40, 0);
-            Put(foot, footLeft);
-            hint.FontFamily = K.Sans;
-            hint.FontSize = 12.5;
-            hint.Foreground = K.Faint;
-            hint.TextAlignment = TextAlignment.Right;
-            hint.TextWrapping = TextWrapping.Wrap;
-            hint.VerticalAlignment = VerticalAlignment.Center;
-            hint.Margin = new Thickness(16, 0, 8, 0);
-            Put(foot, hint, 1);
-            Put(foot, buttons, 2);
-            Put(body, new Border { BorderBrush = K.Line, BorderThickness = new Thickness(0, 1, 0, 0), Child = foot,
-                                   Margin = new Thickness(0, 0, 0, 0) }, 0, 3);
-            return body;
-        }
-
-        Style Look(string key)
-        {
-            return (Style)FindResource(key);
-        }
-
-        Button CaptionButton(string glyph, string name, Action click)
-        {
-            var b = ButtonFor(glyph, click, "K.Caption");
-            AutomationProperties.SetName(b, name);
-            b.ToolTip = name;
-            WindowChrome.SetIsHitTestVisibleInChrome(b, true);
-            return b;
-        }
-
-        static void Open(string target)
-        {
-            try
-            {
-                Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
-            }
-            catch (Exception)
-            {
-            }
-        }
-
-        // The current task's steps, with the selected one marked as the menu marks its selected row.
-        void Rail(string[] names, int current)
-        {
-            steps.Children.Clear();
-            shade.GradientStops[0].Offset = names == null ? 0.62 : 0.46;
-            shade.GradientStops[1].Offset = names == null ? 0.84 : 0.61;
-            StepText = names == null ? "" : "Step " + (current + 1) + " of " + names.Length + ": " + names[current];
-            AutomationProperties.SetName(steps, StepText);
-            if (names == null)
-                return;
-            for (int i = 0; i < names.Length; i++)
-            {
-                bool now = i == current, done = i < current;
-                var row = Columns(3, 0, -1);
-                row.Height = 38;
-                if (now)
-                {
-                    row.Background = K.Tint;
-                    Put(row, new Rectangle { Fill = K.Accent });
-                }
-                var label = Body(names[i], now ? K.Text : done ? K.Muted : K.Faint, 14);
-                label.FontWeight = now ? FontWeights.SemiBold : FontWeights.Normal;
-                label.VerticalAlignment = VerticalAlignment.Center;
-                label.Margin = new Thickness(27, 0, 0, 0);
-                Put(row, label, 1);
-                if (done)
-                {
-                    var tick = Mark(Glyph.Check, 12, K.Good);
-                    tick.Margin = new Thickness(0, 0, 22, 0);
-                    Put(row, tick, 2);
-                }
-                AutomationProperties.SetName(row, names[i] + (now ? ", current step" : done ? ", done" : ""));
-                steps.Children.Add(row);
-            }
-        }
-
-        void Help()
-        {
-            var info = new StackPanel();
-            Func<string, string, string, Button> web = (text, url, name) =>
-            {
-                var b = new Button { Content = text, Style = Look("K.Link"), ToolTip = url };
-                b.Click += (s, e) => Open(url);
-                AutomationProperties.SetName(b, name);
-                return b;
-            };
-            // What someone asking for help needs first: which version this is, and where to ask.
-            var top = Columns(-1, 0);
-            top.Margin = new Thickness(0, 0, 0, 14);
-            var version = new StackPanel();
-            version.Children.Add(Strong("Kerosene Installer " + SetupVersion, 14.5));
-            var installs = Body("Installs Kerosene " + source.Tag + (online == true ? ", the latest release" : online == false ? ", built in" : ""),
-                                K.Muted, 13.5);
-            installs.Margin = new Thickness(0, 3, 0, 0);
-            version.Children.Add(installs);
-            if (newer != null)
-            {
-                var get = new Button { Content = "Update to Kerosene Installer " + newer.Version, Style = Look("K.Link"),
-                                       HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 5, 0, 0) };
-                get.Click += (s, e) => Dispatcher.BeginInvoke(new Action(OfferUpdate));
-                version.Children.Add(get);
-            }
-            Put(top, version);
-            var community = Bar();
-            community.HorizontalAlignment = HorizontalAlignment.Right;
-            community.VerticalAlignment = VerticalAlignment.Top;
-            var discord = web("Discord", Discord, "Open Kerosene's Discord in your browser");
-            discord.Margin = new Thickness(0, 0, 20, 0);
-            community.Children.Add(discord);
-            community.Children.Add(web("Fluxer", Fluxer, "Open Kerosene's Fluxer in your browser"));
-            Put(top, community, 1);
-            info.Children.Add(top);
-            var app = Columns(0, -1);
-            app.Margin = new Thickness(0, 0, 0, 14);
-            var place = new StackPanel();
-            place.Children.Add(Strong("On this PC", 14.5));
-            var where = Body(desktop.Installed ? "In your Start menu and Windows Search. Uninstall it from Installed apps."
-                                               : "Not in your Start menu yet. It works without that too.", K.Muted, 13.5);
-            where.Margin = new Thickness(0, 3, 0, 0);
-            place.Children.Add(where);
-            Put(app, place);
-            var act = desktop.Installed ? web("Installed apps", "ms-settings:appsfeatures", "Open Installed apps in Windows Settings")
-                                        : new Button { Content = "Add to Start menu", Style = Look("K.Link") };
-            act.VerticalAlignment = VerticalAlignment.Top;
-            act.Margin = new Thickness(16, 0, 12, 0);
-            if (!desktop.Installed)
-                act.Click += (s, e) => Dispatcher.BeginInvoke(new Action(AddToWindows));
-            Put(app, act, 1);
-            info.Children.Add(app);
-            Action<string, string> part = (h, s) =>
-            {
-                info.Children.Add(Strong(h, 14.5));
-                var t = Body(s, K.Muted, 13.5);
-                t.Margin = new Thickness(0, 3, 0, 14);
-                info.Children.Add(t);
-            };
-            part("Where the installer looks",
-                 "Saved emulator locations, the launchers' own settings and common folders such as Games and Downloads. " +
-                 "If yours is missing, choose Add folder and pick the folder you start the game from.");
-            part("Addons and themes",
-                 "Drop a folder, a ZIP, an .asi or a theme .ini. The installer checks every file before anything is written. " +
-                 "Addons are programs that run inside the game, so only add ones you trust.");
-            part("Backups",
-                 "Every file the installer replaces or removes is copied first, with a list of what changed, to\n" + discovery.Home);
-            part("Credits",
-                 "Installer originally by mokkamokacaffe. The installer, Kerosene and its artwork © ACDevkit and contributors, MIT licence.");
-            var links = Bar();
-            var log = new Button { Content = "Installation log", Style = Look("K.Link"), Margin = new Thickness(0, 0, 20, 0) };
-            log.Click += (s, e) => Dispatcher.BeginInvoke(new Action(ShowLog));
-            links.Children.Add(log);
-            var docs = web("Installation guide", "https://kerosene.gg/docs/#install", "Open the installation guide in your browser");
-            docs.Margin = new Thickness(0, 0, 20, 0);
-            links.Children.Add(docs);
-            var game = web("Kerosene on GitHub", "https://github.com/ACDevkit/Kerosene", "Open Kerosene on GitHub in your browser");
-            game.Margin = new Thickness(0, 0, 20, 0);
-            links.Children.Add(game);
-            links.Children.Add(web("Source code", SelfUpdate.Project, "Open the installer's source code on GitHub in your browser"));
-            info.Children.Add(links);
-            Dialog("Help", info, "Close", null, null, null, true);
-        }
-
-        internal Desktop desktop = new Desktop();
-
-        // Asked once, after the first look around. The answer is kept beside the installer's other records, and Help can
-        // still add it later.
-        string Asked
-        {
-            get {
-                return Path.Combine(discovery.Home, "start-menu.txt");
-            }
-        }
-
-        // Quiet both ways: a newer installer only shows its icon, and no answer from GitHub shows nothing at all.
-        internal async System.Threading.Tasks.Task LookForUpdate(System.Threading.Tasks.Task<SelfUpdate> lookup)
-        {
-            try
-            {
-                newer = await lookup;
-                SetupLog.Write("installer.latest " + (newer == null ? "current" : "version=" + newer.Version));
-            }
-            catch (Exception e)
-            {
-                SetupLog.Failure("installer.latest", e);
-            }
-            if (newer == null)
-                return;
-            string name = "Update to Kerosene Installer " + newer.Version;
-            updateButton.ToolTip = name;
-            AutomationProperties.SetName(updateButton, name);
-            updateButton.Visibility = Visibility.Visible;
-        }
-
-        void OfferUpdate()
-        {
-            if (busy || newer == null)
-                return;
-            var info = new StackPanel();
-            info.Children.Add(Body("Kerosene Installer " + newer.Version + " is out, and you have " + SetupVersion +
-                                   ". The installer downloads it from GitHub, checks it and opens again.\n\n" +
-                                   "Kerosene, your addons and your settings stay as they are." +
-                                   (editing ? " The choices you made here won't be kept." : ""), K.Muted));
-            var news = new Button { Content = "What's new", Style = Look("K.Link"), HorizontalAlignment = HorizontalAlignment.Left,
-                                    Margin = new Thickness(0, 12, 0, 0) };
-            string url = SelfUpdate.Project + "/releases/tag/v" + newer.Version;
-            news.ToolTip = url;
-            news.Click += (s, e) => Open(url);
-            AutomationProperties.SetName(news, "See what's new on GitHub in your browser");
-            info.Children.Add(news);
-            Dialog("Installer update", info, "Update and restart", async () => await UpdateSelf(desktop.Source), "Not now");
-        }
-
-        internal async System.Threading.Tasks.Task UpdateSelf(string exe)
-        {
-            var to = newer;
-            Working("Updating the installer", "Downloading Kerosene Installer " + to.Version +
-                                                  " and checking it before anything is replaced.");
-            try
-            {
-                var bytes = await System.Threading.Tasks.Task.Run(() => to.Download());
-                if (!closeWhenIdle)
-                {
-                    await System.Threading.Tasks.Task.Run(() => to.Apply(exe, bytes));
-                    SetupLog.Write("installer.updated version=" + to.Version);
-                    // The new version is running and waits for this window to close.
-                    closeWhenIdle = true;
-                }
-            }
-            catch (Exception e)
-            {
-                SetupLog.Failure("installer.update", e);
-                Welcome();
-                Dialog("Couldn't update the installer",
-                       e.Message + "\n\nThis version still works, and nothing else changed. You can also download the new one yourself.",
-                       "Open download page", () => Open(SelfUpdate.Project + "/releases/latest"), "Close");
-            }
-            finally
-            {
-                busy = false;
-                if (closeWhenIdle)
-                    Close();
-            }
-        }
-
-        async System.Threading.Tasks.Task Settle()
-        {
-            try
-            {
-                await System.Threading.Tasks.Task.Run(() => SelfUpdate.CleanUp(desktop.Source));
-                if (await System.Threading.Tasks.Task.Run(() => desktop.Refresh()))
-                    SetupLog.Write("app.update version=" + SetupVersion);
-            }
-            catch (Exception e)
-            {
-                SetupLog.Failure("app", e);
-            }
-            // Never over another message, or a page someone has already opened.
-            if (!desktop.Installed && !File.Exists(Asked) && dismiss == null && !busy && !editing && origin == null)
-                Offer();
-        }
-
-        void Offer()
-        {
-            Dialog("Keep it on this PC?",
-                   "Add Kerosene Installer to your Start menu, and you can open it from Windows Search whenever you want to update " +
-                       "Kerosene or add to it. You can uninstall it like any other app.",
-                   "Add to Start menu", AddToWindows, "Not now", () =>
-                   {
-                       try
-                       {
-                           Directory.CreateDirectory(discovery.Home);
-                           File.WriteAllText(Asked, "no\r\n");
-                       }
-                       catch (Exception)
-                       {
-                       }
-                   });
-        }
-
-        void AddToWindows()
-        {
-            try
-            {
-                desktop.Add();
-                SetupLog.Write("app.add version=" + SetupVersion);
-                Dialog("It's in your Start menu",
-                       "Search Windows for Kerosene to open it. You can delete the file you downloaded once this window is closed.",
-                       "Done", null);
-            }
-            catch (Exception e)
-            {
-                Error(e);
-            }
-        }
-
-        // This session's log: event codes only, so it's safe to copy into a bug report.
-        void ShowLog()
-        {
-            string text = SetupLog.Snapshot();
-            var info = new StackPanel();
-            info.Children.Add(Body("What the installer did this session, as codes with times. It has no file names, paths or other " +
-                                   "personal details, so you can paste it into a bug report.", K.Muted, 13.5));
-            var box = new TextBox { Text = String.IsNullOrWhiteSpace(text) ? "No log for this session." : text, IsReadOnly = true,
-                                    Style = Look("K.Field"), FontFamily = K.Mono, FontSize = 11.5, Height = 260,
-                                    TextWrapping = TextWrapping.Wrap, VerticalContentAlignment = VerticalAlignment.Top,
-                                    Foreground = K.Muted, Padding = new Thickness(10, 8, 4, 8), Margin = new Thickness(0, 12, 0, 8),
-                                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-            AutomationProperties.SetName(box, "Installation log");
-            info.Children.Add(box);
-            var folder = new Button { Content = "Open the logs folder", Style = Look("K.Link"), HorizontalAlignment = HorizontalAlignment.Left };
-            folder.Click += (s, e) => Open(Path.Combine(discovery.Home, "Logs"));
-            info.Children.Add(folder);
-            Dialog("Installation log", info, String.IsNullOrWhiteSpace(text) ? "Close" : "Copy log", () =>
-            {
-                if (String.IsNullOrWhiteSpace(text))
-                    return;
-                try
-                {
-                    Clipboard.SetText(text);
-                }
-                catch (System.Runtime.InteropServices.ExternalException)
-                {
-                }
-            }, String.IsNullOrWhiteSpace(text) ? null : "Close", null, true);
-        }
-
-        // ---- Dialogs drawn in the window ---------------------------------------------------------------------------
-        internal void Dialog(string title, object content, string yes, Action onYes, string no = null, Action onNo = null,
-                             bool wide = false)
-        {
-            layer.Children.Clear();
-            var card = new Border { Background = K.Raised, BorderBrush = K.Line, BorderThickness = new Thickness(K.Contrast ? 2 : 1),
-                                    Width = wide ? 600 : 470, Padding = new Thickness(30, 26, 30, 24),
-                                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-                                    MaxHeight = H - 90 };
-            var stack = new Grid();
-            Row(stack, -1);
-            Row(stack);
-            Row(stack, -1);
-            var t = new TextBlock { Text = title.ToUpperInvariant(), FontFamily = K.Display, FontWeight = FontWeights.ExtraBold,
-                                    FontSize = 28, Foreground = K.Text, TextWrapping = TextWrapping.Wrap,
-                                    Margin = new Thickness(0, 0, 0, 12) };
-            AutomationProperties.SetHeadingLevel(t, AutomationHeadingLevel.Level2);
-            Put(stack, t);
-            var inner = content as UIElement ?? Body(content as string ?? "", K.Muted, 14);
-            Put(stack, new ScrollViewer { Content = inner, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                                          Focusable = false }, 0, 1);
-            var row = Bar();
-            row.HorizontalAlignment = HorizontalAlignment.Right;
-            row.Margin = new Thickness(0, 22, 0, 0);
-            Action close = () =>
-            {
-                layer.Visibility = Visibility.Collapsed;
-                layer.Children.Clear();
-                body.IsEnabled = true;
-                rail.IsEnabled = true;
-                helpButton.IsEnabled = true;
-                updateButton.IsEnabled = !busy;
-                dismiss = null;
-            };
-            if (no != null)
-                row.Children.Add(ButtonFor(no, () =>
-                {
-                    close();
-                    if (onNo != null)
-                        onNo();
-                }, "K.Button"));
-            var go = ButtonFor(yes, () =>
-            {
-                close();
-                if (onYes != null)
-                    onYes();
-            }, "K.Primary");
-            row.Children.Add(go);
-            Put(stack, row, 0, 2);
-            card.Child = stack;
-            layer.Children.Add(card);
-            AutomationProperties.SetName(card, title);
-            dismiss = () =>
-            {
-                close();
-                if (onNo != null)
-                    onNo();
-            };
-            body.IsEnabled = false;
-            rail.IsEnabled = false;
-            helpButton.IsEnabled = false;
-            updateButton.IsEnabled = false;
-            layer.Visibility = Visibility.Visible;
-            if (IsLoaded)
-                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, new Action(() => go.Focus()));
-        }
-
-        void Dismiss()
-        {
-            var d = dismiss;
-            if (d != null)
-                d();
-        }
-
-        void Error(Exception e)
-        {
-            SetupLog.Failure(StepText.Length > 0 ? "step" : "page", e);
-            if (testing)
-                throw new InvalidOperationException("Test wizard error", e);
-            string title = e is InvalidDataException ? "Can't use that"
-                           : e is IOException          ? "Not yet"
-                           : e is WebException         ? "Can't reach GitHub"
-                                                       : "Something went wrong";
-            Dialog(title, e.Message, "Close", null);
-        }
-
-        Button ButtonFor(string title, Action click, string style = "K.Button")
-        {
-            var b = new Button { Content = title, Style = Look(style) };
-            b.Click += (s, e) =>
-            {
-                try
-                {
-                    click();
-                }
-                catch (Exception ex)
-                {
-                    Error(ex);
-                }
-            };
-            AutomationProperties.SetName(b, title);
-            return b;
-        }
-
-        // ---- Pages ------------------------------------------------------------------------------------------------
-        void Begin(int step, string title, string info, bool working = false)
-        {
-            page.Children.Clear();
-            buttons.Children.Clear();
-            footLeft.Children.Clear();
-            hint.Text = "";
-            goBack = null;
-            primary = null;
-            editing = step > 0 && step < 5;
-            scroll.ScrollToTop();
-            UpdateMotion();
-            heading.Text = (title ?? "").ToUpperInvariant();
-            lead.Text = info ?? "";
-            lead.Visibility = info == null ? Visibility.Collapsed : Visibility.Visible;
-            if (step == 0)
-                Rail(null, 0);
-            else
-            {
-                // Addons skip the licence. Uninstall also skips addons and updates.
-                int skip = mode == Mode.Remove ? (step >= 4 ? 2 : 1) : mode == Mode.Addons ? 1 : 0;
-                Rail(StepNames(), step - 1 - skip);
-            }
-            if (!testing && SystemParameters.ClientAreaAnimation && !K.Contrast)
-            {
-                var fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)) {
-                    EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } };
-                page.BeginAnimation(OpacityProperty, fade);
-            }
-            if (IsLoaded && !testing)
-                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, new Action(() =>
-                {
-                    var want = focusNext;
-                    focusNext = null;
-                    if (want != null && want.IsVisible && !busy && IsActive && dismiss == null)
-                    {
-                        want.Focus();
-                        want.BringIntoView();
-                    }
-                    else if (!busy && IsActive && dismiss == null)
-                    {
-                        page.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
-                        // A page opens at its top, even when its first control is further down.
-                        scroll.ScrollToTop();
-                    }
-                }));
-        }
-
-        string[] StepNames()
-        {
-            if (mode == Mode.Remove)
-                return new[] { "Emulators", "Review", "Uninstall" };
-            if (mode == Mode.Addons)
-                return new[] { "Emulators", "Addons and themes", "Review", "Add" };
-            return new[] { "Licence", "Emulators", "Addons and themes", "Review", mode.ToString() };
-        }
-
-        void Add(UIElement c, double top = 0, double bottom = 8)
-        {
-            var f = c as FrameworkElement;
-            if (f != null)
-                f.Margin = new Thickness(0, top, 0, bottom);
-            page.Children.Add(c);
-        }
-
-        void Section(string title, double top = 22)
-        {
-            Add(Strong(title, 15), top, 10);
-        }
-
-        // A note in the page: what to know, or what to check. Never colour alone: each kind has its glyph.
-        void Note(string message, Brush color = null, double top = 4)
-        {
-            bool warn = color == K.Warn;
-            var g = Columns(-1, 0);
-            var mark = Mark(warn ? Glyph.Warning : color == K.Good ? Glyph.Check : Glyph.Info, 15, color ?? K.Muted);
-            mark.VerticalAlignment = VerticalAlignment.Top;
-            mark.Margin = new Thickness(0, 2, 12, 0);
-            Put(g, mark);
-            Put(g, Body(message, warn ? K.Text : K.Muted, 13.5), 1);
-            Add(new Border { Background = K.Raised, BorderBrush = color ?? K.Faint, BorderThickness = new Thickness(3, 0, 0, 0),
-                             Padding = new Thickness(14, 11, 16, 11), Child = g }, top, 6);
-        }
-
-        void Next(string title, Action go, Action back = null, string cancel = "Cancel")
-        {
-            if (cancel != null)
-                footLeft.Children.Add(ButtonFor(cancel, Close, "K.Quiet"));
-            if (back != null)
-            {
-                goBack = ButtonFor("Back", back);
-                buttons.Children.Add(goBack);
-            }
-            primary = ButtonFor(title, go, "K.Primary");
-            buttons.Children.Add(primary);
-        }
-
-        // Enable the primary button, or say in the footer what's missing.
-        void Allow(bool ok, string why)
-        {
-            if (primary != null)
-                primary.IsEnabled = ok;
-            hint.Text = ok ? "" : why;
-        }
-
-        Button ActionRow(string title, string detail, string right, Action click, bool marked = false)
-        {
-            var b = ButtonFor(title, click, "K.Action");
-            var g = Columns(0, -1, -1);
-            var copy = new StackPanel();
-            copy.Children.Add(Strong(title, 15));
-            var d = Small(detail);
-            d.Margin = new Thickness(0, 2, 0, 0);
-            copy.Children.Add(d);
-            Put(g, copy);
-            if (right != null)
-            {
-                var r = Small(right, K.Faint);
-                r.VerticalAlignment = VerticalAlignment.Center;
-                r.TextWrapping = TextWrapping.NoWrap;
-                r.Margin = new Thickness(16, 0, 14, 0);
-                Put(g, r, 1);
-            }
-            Put(g, Mark(Glyph.Chevron, 12, K.Muted), 2);
-            b.Content = g;
-            if (marked)
-                b.Tag = "on";
-            AutomationProperties.SetName(b, title);
-            AutomationProperties.SetHelpText(b, detail);
-            Add(b, 0, 2);
-            return b;
-        }
-
-        // Checked, unchecked or mixed, by mouse, keyboard or accessibility tools (which don't raise Click).
-        static void Toggled(CheckBox box, Action changed)
-        {
-            RoutedEventHandler h = (s, e) => changed();
-            box.Checked += h;
-            box.Unchecked += h;
-            box.Indeterminate += h;
-        }
-
-        CheckBox Choice(string label, bool? value, Action<bool?> change, bool mixed = false, string style = "K.Check",
-                        string detail = null)
-        {
-            object content = Body(label, K.Text, 14);
-            if (detail != null)
-            {
-                var s = new StackPanel();
-                s.Children.Add(Strong(label, 14));
-                var d = Small(detail);
-                d.Margin = new Thickness(0, 3, 0, 0);
-                s.Children.Add(d);
-                content = s;
-            }
-            var box = new CheckBox { Content = content, IsChecked = value, IsThreeState = mixed, Style = Look(style),
-                                     HorizontalAlignment = HorizontalAlignment.Left };
-            bool settling = false;
-            Toggled(box, () =>
-            {
-                if (settling)
-                    return;
-                if (box.IsThreeState)
-                {
-                    // Once changed, a mixed setting becomes on or off for every selected emulator.
-                    settling = true;
-                    box.IsThreeState = false;
-                    if (box.IsChecked == null)
-                        box.IsChecked = false;
-                    settling = false;
-                }
-                change(box.IsChecked);
-            });
-            AutomationProperties.SetName(box, label);
-            Add(box, 8, 6);
-            return box;
-        }
+        [DllImport("user32.dll")]
+        static extern uint GetDpiForWindow(IntPtr hwnd);
+        [DllImport("user32.dll")]
+        static extern uint GetDpiForSystem();
+        [DllImport("user32.dll")]
+        static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, uint flags);
+        [DllImport("user32.dll")]
+        static extern bool IsZoomed(IntPtr hwnd);
+        [DllImport("user32.dll")]
+        static extern int GetSystemMetricsForDpi(int index, uint dpi);
     }
 }

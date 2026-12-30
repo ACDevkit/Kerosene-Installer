@@ -8,8 +8,8 @@ using System.Web.Script.Serialization;
 
 namespace KeroseneSetup
 {
-    // The installer's own updates, from its releases on GitHub. The window looks for one quietly when it opens and shows
-    // an icon beside Help when there is one; nothing is downloaded until the player asks for it.
+    // The app's own updates, from its releases on GitHub. The window looks for one quietly when it opens and says when
+    // there is one; nothing is downloaded until the player asks for it.
     //
     // A new version is checked against both the release's checksum list and GitHub's digest, and against this one's signature when it has one, then takes this file's place.
     // Windows lets a running program be renamed but not overwritten, so the old one steps aside as "<name>.old" until the
@@ -36,7 +36,7 @@ namespace KeroseneSetup
                 Files.Utf8.GetString(Release.Fetch(Api, 1024 * 1024)));
             Files.Require(found != null && found.assets != null &&
                               Regex.IsMatch(found.tag_name ?? "", @"^v\d{1,5}\.\d{1,5}\.\d{1,5}$"),
-                          "Unknown installer release format.");
+                          "Unknown app release format.");
             return new SelfUpdate(found);
         }
 
@@ -44,10 +44,11 @@ namespace KeroseneSetup
         public static SelfUpdate Newer()
         {
             var latest = Latest();
-            return Release.Compare(latest.Version, Wizard.SetupVersion) > 0 ? latest : null;
+            return Release.Compare(latest.Version, App.SetupVersion) > 0 ? latest : null;
         }
 
-        public byte[] Download()
+        // heard: bytes so far and in all. It stops the download by throwing.
+        public byte[] Download(Action<long, long> heard = null)
         {
             string url = Project + "/releases/download/v" + Version + "/";
             var asset = meta.assets.SingleOrDefault(a => a.name == Desktop.FileName);
@@ -56,7 +57,16 @@ namespace KeroseneSetup
                 @"(?im)^([0-9a-f]{64})[ \t]+\*?" + Regex.Escape(Desktop.FileName) + @"\r?$");
             Files.Require(asset != null && line.Success && Files.CI.Equals("sha256:" + line.Groups[1].Value, asset.digest),
                           "The new version's published checksums disagree or are unavailable.");
-            var bytes = Release.Fetch(url + Desktop.FileName, 128 * 1024 * 1024);
+            byte[] bytes;
+            Release.Heard = heard;
+            try
+            {
+                bytes = Release.Fetch(url + Desktop.FileName, 128 * 1024 * 1024);
+            }
+            finally
+            {
+                Release.Heard = null;
+            }
             Files.Require(Files.CI.Equals(Files.Hash(bytes), line.Groups[1].Value),
                           "The download doesn't match its checksum.");
             return bytes;
@@ -66,7 +76,7 @@ namespace KeroseneSetup
         static string VersionOf(string file)
         {
             var info = FileVersionInfo.GetVersionInfo(file);
-            return info.ProductName == Desktop.Title ? info.ProductVersion : null;
+            return info.ProductName == App.AppName ? info.ProductVersion : null;
         }
 
         // Puts the new version in this one's place and starts it. Returns once it runs; it opens its window when this one
@@ -79,7 +89,7 @@ namespace KeroseneSetup
                 File.Delete(fresh);
                 File.WriteAllBytes(fresh, bytes);
                 Files.Require(Files.Digest(fresh) == Files.Hash(bytes), "The new version couldn't be written.");
-                Files.Require(VersionOf(fresh) == Version, "The download isn't Kerosene Installer " + Version + ".");
+                Files.Require(VersionOf(fresh) == Version, "The download isn't " + App.AppName + " " + Version + ".");
                 Files.Require(SamePublisher(Signature.Publisher(exe), Signature.Publisher(fresh)),
                               "The new version isn't signed by this one's publisher.");
                 Files.Require(!File.Exists(old) || VersionOf(old) != null, "Move this file away first:\n" + old);
@@ -92,7 +102,7 @@ namespace KeroseneSetup
                 }
                 catch (Exception)
                 {
-                    Batch.Patiently(() => File.Delete(exe));
+                    Batch.Patiently(() => File.Delete(exe), true);
                     Batch.Patiently(() => File.Move(old, exe));
                     throw;
                 }

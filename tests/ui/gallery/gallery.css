@@ -1,0 +1,32 @@
+/* The gallery's own layout. Everything it shows is drawn by the app's app.css. */
+html:has(.g),body.g{height:auto;overflow:visible}html:has(.g){scroll-padding-top:96px}
+.g{user-select:auto}
+.g-head,.g-main,#g-main>section{padding-inline:max(3vw,20px)}
+.g-head{padding-block:32px 24px}.g-head img{width:150px;height:auto;margin-bottom:18px}.g-head p{margin-top:8px}
+.g-bar{position:sticky;top:0;z-index:6;background:var(--base);border-block:1px solid var(--line);display:flex;align-items:center;gap:10px 18px;padding:10px max(3vw,20px)}
+.g-bar nav{flex:1;display:flex;flex-wrap:wrap}.g-bar nav a{flex:none;padding:6px 10px;color:var(--muted);font-weight:600;font-size:15px;text-decoration:none}.g-bar nav a:hover{color:var(--text);background:var(--hover)}
+.g-bar label{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);flex:none}.g-bar .field{color:var(--text)}
+#g-main>section{padding-block:36px 20px}#g-main>section:nth-child(even){background:#110c1d}
+#g-main h2{font:800 40px/1 var(--d);text-transform:uppercase;margin:0}#g-main h2+p{color:var(--muted);margin-top:6px}
+#g-main h3{font:700 16px/1.3 var(--w);margin:34px 0 0}#g-main h3+p{font-size:14px;color:var(--muted)}
+.g-strip{display:flex;flex-wrap:wrap;gap:18px 24px;margin-top:12px;align-items:flex-end}
+.g-strip figure,.g-shots figure{margin:0}.g-strip figcaption{font-size:13px;color:var(--faint);margin-top:8px}
+.g-strip.wide figure{flex:1 1 420px;max-width:720px}.g-strip.full figure{flex:1 1 100%;container-type:inline-size}.g-strip.tiled figure{width:210px}.g-strip.side figure{width:220px;background:var(--base)}.g-strip.side figcaption{padding:0 0 8px 26px}
+.g-strip .rows,.g-strip .note,.g-strip .ck,.g-strip .tabs,.g-strip .empty,.g-strip .dl,.g-strip .panel{margin-top:0}
+.g-strip .slab,.g-strip .go{height:68px;margin:0}.g-strip .slab{width:300px}
+/* What the app puts at a fixed place stands in line here. */
+.g-strip #rail{padding:0;overflow:visible}.g-strip #tip{margin:0;width:188px}.g-strip.side.kofi #tip{margin:0 16px 8px}.g-strip #bar{min-height:92px}.g-strip #bar .slab,.g-strip #bar .go{height:auto;min-height:68px;margin:12px 0}.g-strip #bar .slab{margin-right:16px;width:min(320px,42cqi)}.g-strip #bar .go+.slab{margin-left:-12px}
+.g-strip .tiles{padding:0}.g-strip.tiled .tiles{grid-template-columns:minmax(0,1fr)}.g-strip .news{width:100%;margin:0}.g-strip .cards{grid-template-columns:230px;margin:0}
+.g-strip #toast{position:static;transform:none;opacity:1}.g-strip #caption{position:static;display:flex;height:40px}.g-strip #caption button{pointer-events:auto}
+.g-sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin-top:14px}.g-sw div{padding:46px 12px 12px;font-size:14px;line-height:1.4}.g-sw code{display:block;font:400 13px var(--m)}
+.g-type{margin-top:12px}.g-type p{max-width:none;padding:10px 0;border-bottom:1px solid var(--line);display:flex;gap:24px;align-items:baseline;flex-wrap:wrap}.g-type small{width:200px;flex:none;font:400 13px var(--m);color:var(--faint)}
+.g-icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:4px;margin-top:12px}.g-icons div{background:var(--raised);padding:16px 6px 10px;font:400 13px var(--m);color:var(--muted);display:grid;justify-items:center;gap:10px}.g-icons svg{width:24px;height:24px;color:var(--text)}
+.g-shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--col,400px)),1fr));gap:26px 20px;margin-top:20px;align-items:start}
+.g-shot{display:block;width:100%;text-align:left;position:relative}.g-shot:focus-visible{outline-offset:4px}
+.g-pic{display:block;position:relative;overflow:hidden;background:var(--base);border:1px solid var(--line)}.g-shot:hover .g-pic{border-color:var(--accent)}
+.g-pic iframe,.g-stage iframe{border:0;display:block;transform-origin:0 0;position:absolute;left:0;top:0}
+.g-shot b{display:block;font:700 15px/1.35 var(--w);margin-top:10px}.g-shot code{font:400 13px var(--m);color:var(--faint)}
+#g-view{width:calc(100% - 24px);height:calc(100% - 24px);max-height:none;max-width:none;padding:14px 18px 18px;overflow:hidden}#g-view[open]{display:flex;flex-direction:column;gap:14px}
+.g-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.g-top>div{flex:1 1 260px}.g-top b{display:block;font:700 17px/1.3 var(--w)}.g-top span{font-size:14px}
+.g-stage{flex:1;position:relative;background:var(--base);overflow:hidden}
+@media(max-width:760px){.g-bar{flex-wrap:wrap;position:static}.g-bar nav{flex:1 1 100%}}

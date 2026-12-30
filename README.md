@@ -1,13 +1,13 @@
 <p align="center">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/header-still.webp">
-    <img src="docs/header.webp" width="100%" alt="Kerosene Installer. Installed in a few clicks: pick your emulator, install, press the menu key and play.">
+    <img src="docs/header.webp" width="100%" alt="Kerosene Installer updates Kerosene, starts the game, adds mods and backs up saves, all in one window.">
   </picture>
 </p>
 
 <p align="center">
-  The easy way to get <a href="https://github.com/ACDevkit/Kerosene"><b>Kerosene</b></a>, the free story-mode mod menu for GTA VI.<br>
-  One Windows app that finds your emulators, installs everything and keeps it up to date.
+  <b>Kerosene Installer</b> is the home of <a href="https://github.com/ACDevkit/Kerosene"><b>Kerosene</b></a>, the free story-mode mod menu for GTA VI.<br>
+  One Windows app to install it, keep it up to date, manage your mods and saves, and start your game.
 </p>
 
 <p align="center">
@@ -20,18 +20,30 @@
 
 ## Get started
 
-1. **Download** `Kerosene-Installer.exe` and open it.
-2. Close the game, then choose **Install** beside your emulator.
-3. **Play.** The last page shows the key that opens the menu.
+1. **Download** `Kerosene-Installer.exe` and open it. That one file is the whole app.
+2. Press **Install Kerosene**. It has already found your emulators.
+3. Press **Play**, then the menu key it shows you.
 
 ## What it does
 
-- **Installs and updates** Kerosene and ViceHook, and repairs or uninstalls Kerosene.
-- **Adds addons and themes** from the [Workshop](https://kerosene.gg/workshop/) or your own files.
-- **Backs up what it replaces**, and puts it back if something goes wrong.
+- **[Finds your emulators](docs/GUIDE.md#your-emulators)** on every drive, wherever you keep them. It knows [about 60](docs/BUILDS.md).
+- **[Installs and updates](docs/GUIDE.md#install-and-update)** Kerosene and ViceHook, on one emulator or all of them. It repairs and uninstalls too.
+- **[Starts your game](docs/GUIDE.md#play)**, or opens your emulator's own launcher, and counts the time you play.
+- **[Adds mods](docs/GUIDE.md#mods)** from the [Workshop](https://kerosene.gg/workshop/) or your own files. Switch addons on and off, and pick the theme Kerosene starts in.
+- **[Backs up your saves](docs/GUIDE.md#saves)** and restores them.
+- **[Undoes its own work](docs/GUIDE.md#kerosene-backups).** You see every change before it's made, and every file it replaces is backed up.
+- **[Works your way](docs/GUIDE.md#settings):** mouse, keyboard or controller, text up to 200%, and a living background you can calm down or turn off.
 
 Windows 10 or 11 (x64). No administrator rights, no telemetry. On Linux, use [Kerosene's own script](https://github.com/ACDevkit/Kerosene/releases/latest).
 
-[Guide](docs/GUIDE.md) · [Report a problem](https://github.com/ACDevkit/Kerosene-Installer/issues) · [Build it yourself](docs/DEVELOPING.md) · [MIT licence](LICENSE) · [Credits](licenses/README.md)
+## More
 
-Originally written by [mokkamokacaffe](https://github.com/mokkamokacaffe).
+| | |
+| --- | --- |
+| [Guide](docs/GUIDE.md) | Everything the app does, page by page |
+| [Changelog](CHANGELOG.md) | What's new in each version |
+| [Emulators](docs/BUILDS.md) | Which ones it knows, and how it starts them |
+| [Developing](docs/DEVELOPING.md), [design](docs/DESIGN.md) | Build it yourself, and how it looks and why |
+| [Report a problem](https://github.com/ACDevkit/Kerosene-Installer/issues) | Or ask on [Discord](https://discord.gg/sDN7XhsYy7) |
+
+Free and open source under the [MIT licence](LICENSE), with [credits](licenses/README.md). The first installer was written by [mokkamokacaffe](https://github.com/mokkamokacaffe). If you like it, you can [fuel its development](https://ko-fi.com/kerosenemenu).
