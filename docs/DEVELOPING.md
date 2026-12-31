@@ -103,7 +103,7 @@ Players get new Kerosene releases without a new version of the app. Update the o
 - `## Highlights`, with a `### Name` for each, its place in the menu in *italics* under it, and lines that start with `- **What it is**`. The first three go on Home, so put the best ones first.
 - `## Also new`, with lines like `- **Name** (*Place > In the menu*): what it does`.
 
-Emojis, links, names and issue numbers are fine. Without those sections, Home links to the release instead.
+Emojis, links, names and issue numbers are fine. A small update can have only `## Fixed` and `## Changed`, with the same kinds of lines. Without any of those sections, Home links to the release instead.
 
 Use the published ZIPs as they are. The signing side refuses an EXE with an unsigned program in it, except the `Kerosene.asi` of a published release. `SDL3.dll` and WebView2's two files are allowed by their hashes, so a new version of one has to be added on the signing side first.
 
@@ -113,7 +113,7 @@ The version is `SetupVersion` in `src/Window.cs`, and in `src/app.manifest`. Ins
 
 1. Set the version, and add it to the top of [CHANGELOG.md](../CHANGELOG.md). If a new Kerosene comes out with it, publish that first and build it in, as above.
 2. Run the checks, commit and push to `main`. Wait until GitHub's own checks of that commit are green.
-3. Run `.\Release.ps1`. (`.\Release.ps1 -Preview` only writes the notes to `dist\notes.md`, to read them first.) It asks for the signed EXE, waits for it, and makes a draft release with its checksums, the notes from the changelog, the Kerosene that's built in and `docs/release.webp`. It stops if `src/News.md` is about another Kerosene than the one built in. It takes about 5 minutes and needs `gh` signed in as ACDevkit. Nobody can see a draft yet.
+3. Run `.\Release.ps1`. (`.\Release.ps1 -Preview` only writes the notes to `dist\notes.md`, to read them first.) It asks for the signed EXE, waits for it, and makes a draft release with its checksums, the notes from the changelog, the Kerosene that's built in and a picture: `docs/release.webp` for the version it was made for, and the README's `docs/header.webp` for others. It stops if `src/News.md` is about another Kerosene than the one built in. It takes about 5 minutes and needs `gh` signed in as ACDevkit. Nobody can see a draft yet.
 4. Try the signed EXE in `dist\signed`, and look at the draft on GitHub. Then choose **Publish release**, not as a pre-release.
 5. Run `dist\EngineTests.exe --app-check`. It updates a test copy from the release, as a player's app would.
 

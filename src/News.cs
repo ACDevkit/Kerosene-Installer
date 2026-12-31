@@ -8,7 +8,8 @@ namespace KeroseneSetup
 {
     // What's new in a Kerosene release, read from the notes of the release itself, so nothing about it is typed in here.
     // The notes have "## ✨ Highlights" with a "### name", its place in the menu in *italics* and "- **what** more" lines, and
-    // "## 🆕 Also new" with such lines only. Notes that look different give fewer items or none, and the page then links to them.
+    // "## 🆕 Also new" with such lines only. A small update has neither: then it's "## Fixed" and "## Changed". Notes that look
+    // different give fewer items or none, and the page then links to them.
     sealed class News
     {
         public sealed class Item
@@ -19,6 +20,7 @@ namespace KeroseneSetup
 
         public string version, on;
         public Item[] items, more;
+        public bool small;  // fixes and changes only
 
         // The notes of the release that's built in: a first line with its version and day, then the notes.
         public static News BuiltIn()
@@ -38,6 +40,7 @@ namespace KeroseneSetup
             };
             if (String.IsNullOrEmpty(notes) || notes.Length > 200000)
                 return news;
+            Item[] fixes = new Item[0], changes = new Item[0];
             foreach (var part in Regex.Split(notes.Replace("\r", ""), @"(?m)^## ").Skip(1))
             {
                 string title = part.Split('\n')[0];
@@ -45,21 +48,55 @@ namespace KeroseneSetup
                     news.items = Items(part);
                 else if (Regex.IsMatch(title, @"\balso new\b", RegexOptions.IgnoreCase))
                     news.more = Items(part);
+                else if (Regex.IsMatch(title, @"\bfixed\b", RegexOptions.IgnoreCase))
+                    fixes = Items(Own(part));
+                else if (Regex.IsMatch(title, @"\bchanged\b", RegexOptions.IgnoreCase))
+                    changes = Items(Own(part));
             }
             if (news.items.Length == 0)
             {
                 news.items = news.more;
                 news.more = new Item[0];
             }
+            if (news.items.Length == 0 && fixes.Length + changes.Length > 0)
+            {
+                news.small = true;
+                news.items = fixes.Length > 0 ? fixes : changes;
+                news.more = fixes.Length > 0 ? changes : news.more;
+            }
             return news;
+        }
+
+        // Without what comes after a line like "**Good to know:**", which is about the whole release.
+        static string Own(string part)
+        {
+            return Regex.Split(part, @"(?m)^\*\*[^*\n]+:\*\*[ \t]*$")[0];
         }
 
         static Item[] Items(string part)
         {
             var all = new List<Item>();
             var parts = Regex.Split(part, @"(?m)^### ");
-            // Lines without a heading over them are items themselves.
-            foreach (Match m in Regex.Matches(parts[0], @"(?m)^[-*] +(.+)$"))
+            Loose(all, parts[0]);
+            foreach (string one in parts.Skip(1))
+            {
+                string name = Regex.Replace(Plain(one.Split('\n')[0]), @"^[^\p{L}\p{N}]+", "");
+                if (Files.CI.Equals(name, "And"))  // the rest of the list, under a heading that says nothing
+                {
+                    Loose(all, one);
+                    continue;
+                }
+                var place = Regex.Match(one, @"(?m)^\*([^*\n]+)\*");
+                Add(all, name, place.Success ? Plain(place.Groups[1].Value) : null, Lines(one),
+                    Regex.Match(one, @"(?m)^[-*] +\*\*(.+?)\*\*").Groups[1].Value);
+            }
+            return all.Take(24).ToArray();
+        }
+
+        // Lines without a heading over them are items themselves.
+        static void Loose(List<Item> all, string part)
+        {
+            foreach (Match m in Regex.Matches(part, @"(?m)^[-*] +(.+)$"))
             {
                 // "**What** (*Where in the menu*): how"
                 string line = m.Groups[1].Value;
@@ -72,14 +109,6 @@ namespace KeroseneSetup
                 Add(all, Plain(bold.Success ? bold.Groups[1].Value : line).TrimEnd('.', ':'), place == "" ? null : place,
                     rest == "" ? new string[0] : new[] { Char.ToUpper(rest[0], CultureInfo.InvariantCulture) + rest.Substring(1) });
             }
-            foreach (string one in parts.Skip(1))
-            {
-                var place = Regex.Match(one, @"(?m)^\*([^*\n]+)\*");
-                Add(all, Regex.Replace(Plain(one.Split('\n')[0]), @"^[^\p{L}\p{N}]+", ""), place.Success ? Plain(place.Groups[1].Value) : null,
-                    Lines(one),
-                    Regex.Match(one, @"(?m)^[-*] +\*\*(.+?)\*\*").Groups[1].Value);
-            }
-            return all.Take(24).ToArray();
         }
 
         static void Add(List<Item> all, string name, string place, string[] lines, string lead = "")

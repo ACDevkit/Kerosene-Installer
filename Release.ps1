@@ -24,9 +24,11 @@ $notes = [regex]::Match($changes, "(?ms)^## $([regex]::Escape($version))\r?\n(.*
 if (!$notes) { throw "CHANGELOG.md has nothing about $version." }
 
 # The notes: the picture, what the changelog says, and the download.
+# release.webp has its version in it, the one tools\release.cjs names. Other versions get the README's picture.
+$picture = if ([IO.File]::ReadAllText("$PSScriptRoot\tools\release.cjs").Contains("'$version'")) { 'release' } else { 'header' }
 function Get-Notes([string]$pictures, [string]$hash) {
-    "<picture><source media=`"(prefers-reduced-motion: reduce)`" srcset=`"$pictures/release-still.webp`">" +
-    "<img src=`"$pictures/release.webp`" width=`"100%`" alt=`"Kerosene Installer $version`"></picture>`n`n" + $notes +
+    "<picture><source media=`"(prefers-reduced-motion: reduce)`" srcset=`"$pictures/$picture-still.webp`">" +
+    "<img src=`"$pictures/$picture.webp`" width=`"100%`" alt=`"Kerosene Installer $version`"></picture>`n`n" + $notes +
     "`n`n## Download`n`nGet **$name** below and open it. That one file is the whole app, for Windows 10 and 11. Kerosene $short is built in, so it installs without a connection too.`n`n" +
     "It needs Microsoft Edge WebView2, which most PCs already have. If yours doesn't, the app says so and links to it.`n`n" +
     "<sub>SHA-256: <code>$hash</code></sub>`n"

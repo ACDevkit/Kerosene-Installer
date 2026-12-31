@@ -18,7 +18,7 @@ namespace KeroseneSetup
         public const string MoreLaunchers = "0.15.5-alpha";
         // The release that's built in, for installing offline. Build.ps1 reads it and both hashes below from here, and
         // tools\bundle_kerosene.ps1 changes them.
-        public const string Bundled = "0.15.5-alpha";
+        public const string Bundled = "0.15.6-alpha";
         public const string Project = "https://github.com/ACDevkit/Kerosene/releases";
         public readonly string Tag;
         // What's new in it, from its own notes.
@@ -59,8 +59,8 @@ namespace KeroseneSetup
         {
             Tag = Bundled;
             News = news ?? News.BuiltIn();
-            hashes.Add("larp", "d8c1159554286f4cb423ab3f9dc8732b1d1e8a0ceef175598af71cc74eb6534f");
-            hashes.Add("victory-darner", "602a640a27c4ccfacbbb2aa9e0bfa9a93eae3d27cae3893f09a11299175d25a2");
+            hashes.Add("larp", "d5939128c350caaef0a663e2f0640976e5e2b472497ea755ed08a469c24d61b0");
+            hashes.Add("victory-darner", "54d17ee246ee80468eaadd775a29d655be0469d938ea8db355cb40be44171d55");
         }
 
         public static byte[] Resource(string name)

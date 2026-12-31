@@ -349,9 +349,15 @@ namespace KeroseneSetup
             a = n.more;
             Is(String.Join("|", a.Select(i => i.name + "/" + i.place + "/" + String.Join(" ", i.lines))) ==
                    "My Plate/Spawner > Cars/Up to 8 letters|Heal//Heal and Shoeless. Both by me|Noclip keys//. and , work|Plain one//", "news: lines without headings");
-            Is(News.Read("1.2.3", null, null).items.Length == 0 && News.Read("1.2.3", "?", "## Highlights\n").items.Length == 0 && News.Read("1.2.3", "", "Hello\n## Fixed\n- x").items.Length == 0 &&
+            Is(News.Read("1.2.3", null, null).items.Length == 0 && News.Read("1.2.3", "?", "## Highlights\n").items.Length == 0 && News.Read("1.2.3", "", "Hello\n## Known\n- x").items.Length == 0 &&
                    News.Read("1.2.3", "", "## Also new\n- x").items.Length == 1 && News.Read("1.2.3", "", "## Highlights\n" + new string('*', 100000)).items.Length == 0,
                "news: other notes give less or nothing, never an error");
+            Is(!n.small && !n.more.Any(i => i.name == "Nothing"), "news: fixes aren't among what's new");
+            n = News.Read("1.2.3", "", "**A small update.**\n\n## \U0001F6E0\uFE0F Fixed\n\n### \U0001F527 Mod Shop\n- **It opens**, by [me](u) ([#1](u))\n- **No more drop**\n\n### And\n- **Searches** find every I\n\n## \U0001F504 Changed\n- **ViceHook 1** in both\n\n**Good to know:**\n- **A wheel** is still missing\n\n## Download\n- no\n");
+            Is(n.small && String.Join("|", n.items.Select(i => i.name + "/" + i.few + "/" + String.Join(" ", i.lines))) == "Mod Shop/It opens/It opens, by me No more drop|Searches/Find every I/Find every I" &&
+                   n.more.Single().name == "ViceHook 1", "news: a small update has its fixes and changes");
+            n = News.Read("1.2.3", "", "## Changed\n- **One** two");
+            Is(n.small && n.items.Single().name == "One" && n.more.Length == 0, "news: or only its changes");
             Is(News.Cut("Korean, and the whole menu in all of them", 34) == "Korean, and the whole menu in all…" && News.Cut("Your own plate stays, and it comes off again", 34) == "Your own plate stays…" &&
                    News.Cut(new string('x', 50), 10).Length == 10, "news: long names end at a comma or a word");
         }

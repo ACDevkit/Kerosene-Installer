@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.1
+
+A small update that ends the false virus alarm.
+
+- **No more false virus alarm.** Dr.Web, one of the antiviruses on VirusTotal, took Kerosene's `install.bat` inside the app for something bad because of how its variables were named. They have other names now, and it works as before.
+- **Kerosene 0.15.6 is built in:** Mod Shop Anywhere opens on Tequila 1.0 and no longer drops your FPS, and the weather you pick stays.
+- **What's new** in the app also shows what a small update of Kerosene fixes, such as 0.15.6.
+
+**Coming from 2.0.0:** choose the update in the app, or close it and open the new download. Your emulators, mods, settings and backups stay.
+
 ## 2.0.0
 
 More than an installer. A completely new app that installs Kerosene and keeps it up to date, starts your game, manages your mods and backs up your saves.

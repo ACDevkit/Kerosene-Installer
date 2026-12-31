@@ -19,6 +19,7 @@ group('Home','What Kerosene needs, and the button that does it.',[
  ['home-none','No emulator found','none',null,/Let’s find your emulator.*Add a folder/],
  ['home-failed','The search failed','',()=>{S.scan='error';S.error='Access is denied.';draw()},/Searching failed: Access is denied/],
  ['news','What’s new','',()=>go('news'),/New in 0\.15\.0.*Released .*2026.*KERO Radio.*Vehicle > KERO Radio.*Also new.*My License Plate/],
+ ['news-fixes','What’s new, in a small update','fixes',()=>go('news'),/This is what changed.*Mod Shop Anywhere.*Tequila 1\.0.*Also changed.*ViceHook/],
  ['news-long','What’s new, with long names','longnews',null,/What’s new.*Every menu text and category/],
  ['newer','A Kerosene whose notes can’t be read','',()=>{S.version='9.9.0-alpha';draw()},/Kerosene 9\.9\.0.*See what changed on GitHub/]]);
 

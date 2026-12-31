@@ -111,7 +111,7 @@ namespace KeroseneSetup
             string key = @"Software\KeroseneInstallerTests\" + Guid.NewGuid().ToString("N") + @"\", source = Path.Combine(pc.At, @"Downloads\Kerosene-Installer (1).exe");
             string programs = Path.Combine(pc.At, "Programs"), menu = Path.Combine(pc.At, "Start");
             Directory.CreateDirectory(Path.GetDirectoryName(source));
-            File.Copy(System.Reflection.Assembly.GetExecutingAssembly().Location, source);  // this test, which calls itself 2.0.0
+            File.Copy(System.Reflection.Assembly.GetExecutingAssembly().Location, source);  // this test, which calls itself this version
             var desk = pc.Bridge.Desk = new Desktop(programs, menu, key, source);
             Func<string, string> entry = name =>
             {
@@ -121,7 +121,7 @@ namespace KeroseneSetup
             {
                 Is((string)pc.Ask("start")["state"] == "no" && !Directory.Exists(programs) && !Directory.Exists(menu), "asking adds nothing");
                 var a = pc.Ask("startmenu");
-                Is((string)a["state"] == "here" && (string)a["version"] == "2.0.0" && !(bool)a["running"], "it's added");
+                Is((string)a["state"] == "here" && (string)a["version"] == App.SetupVersion && !(bool)a["running"], "it's added");
                 Is(Files.Digest(desk.Exe) == Files.Digest(source) && Directory.GetFiles(menu).Select(Path.GetFileName).SequenceEqual(new[] { "Kerosene Installer.lnk" }), "one shortcut, with the app's name");
                 Is(entry("DisplayName") == "Kerosene Installer" && entry("UninstallString") == "\"" + desk.Exe + "\" --uninstall", "and Installed apps has it");
 
@@ -133,7 +133,7 @@ namespace KeroseneSetup
                 // 1.5.0 was there, and updated itself to this one.
                 using (var k = Registry.CurrentUser.OpenSubKey(desk.Uninstall, true)) { k.SetValue("DisplayVersion", "1.5.0"); }
                 var self = new Desktop(programs, menu, key, desk.Exe);
-                Is(self.Refresh() && !self.Refresh() && File.Exists(desk.Shortcut) && entry("DisplayName") == "Kerosene Installer" && entry("DisplayVersion") == "2.0.0", "after an update from 1.5.0, Installed apps shows this version and the shortcut stays");
+                Is(self.Refresh() && !self.Refresh() && File.Exists(desk.Shortcut) && entry("DisplayName") == "Kerosene Installer" && entry("DisplayVersion") == App.SetupVersion, "after an update from 1.5.0, Installed apps shows this version and the shortcut stays");
                 File.Delete(desk.Shortcut);
                 using (var k = Registry.CurrentUser.OpenSubKey(desk.Uninstall, true)) k.SetValue("DisplayVersion", "1.5.0");
                 Is(self.Refresh() && Directory.GetFiles(menu).Length == 0, "a shortcut the player deleted stays away");
