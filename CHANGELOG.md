@@ -4,7 +4,8 @@
 
 EngineHook and CNF 2.0, and the emulators that changed since 2.0.1.
 
-- **EngineHook and CNF 2.0** are found, and you can start them with Play. Kerosene goes in and updates here too, from **Kerosene 0.15.7** on. Until that's out, the app says so instead of putting in one that doesn't work there. EngineHook's saves are on the Saves page. CNF 2.0 keeps its saves in another way, so those aren't.
+- **EngineHook and CNF 2.0** are supported: the app finds them, puts Kerosene in, keeps it up to date and starts your game. The menu is on **F4** on EngineHook and **F7** on CNF 2.0. EngineHook's saves are on the Saves page. CNF 2.0 keeps its saves in another way, so those aren't.
+- **Kerosene 0.15.7 is built in:** it moves known bad files out of your mods folder, and fixes Noclip, Auto Drive, Body Shape and Full Upgrade.
 - **ReVIve** has a new folder for its mods since 31 December. Press **Update** or **Repair Kerosene** and your Kerosene moves there with its settings. An older ReVIve keeps working.
 - **VCRR's native version** only loads mods from VCRR's own folder, so Kerosene goes there now. The classic version uses it too.
 - **Coroq's portable mode** is known: with a folder called `portable` beside `Coroq.exe`, Kerosene goes in there.
