@@ -31,8 +31,10 @@ static class VicerpfStub
     static int Main(string[] args)
     {
         Console.OutputEncoding = new UTF8Encoding(false);
-        // The installer leaves it nobody to ask.
-        if (Console.In.ReadToEnd().Length > 0 || args.Length < 2 || args[0] != "mod" || !args.Contains("--json"))
+        // The installer leaves it nobody to ask. From a UTF-8 console .NET still sends the mark such a text begins with.
+        var asked = new MemoryStream();
+        Console.OpenStandardInput().CopyTo(asked);
+        if (asked.Length > 0 && !asked.ToArray().SequenceEqual(Encoding.UTF8.GetPreamble()) || args.Length < 2 || args[0] != "mod" || !args.Contains("--json"))
         {
             Console.Error.WriteLine("error: unexpected argument");
             return 2;
@@ -47,6 +49,7 @@ static class VicerpfStub
         // What a test wants to hear from "list": "fails", "updated" "held" or "hangs". With "unfinished", a change stops halfway and
         // can't be undone. With "late" it isn't over once everything is written, and with "late fails" it fails then. "late
         // textures" is "late" for mods that only change a texture store. With "leftovers" it couldn't remove rpf\left.rpf.
+        // With "loader" another program puts a mod loader there while a mod is removed.
         string says = Path.Combine(own, "says.txt"), wanted = File.Exists(says) ? File.ReadAllText(says) : "";
         bool list = args[1] == "list";
         if (list && wanted == "fails")
@@ -97,6 +100,7 @@ static class VicerpfStub
             if (wanted == "late fails")
                 Environment.Exit(Fail("failed", "old archives can't be deleted"));
         };
+        Func<string, string> package = name => Path.Combine(mods, @"vicerpf\packages", name);
         Action half = () =>
         {
             Directory.CreateDirectory(Path.GetDirectoryName(state));
@@ -150,7 +154,13 @@ static class VicerpfStub
             }
             var m = have[at].Split('|');
             if (args[1] == "uninstall")
+            {
                 have.RemoveAt(at);
+                if (Directory.Exists(package(m[0])))
+                    Directory.Delete(package(m[0]), true);
+                if (wanted == "loader")
+                    File.WriteAllText(Path.Combine(mods, "vicerpf_mods.dll"), "MZ from another program");
+            }
             else
                 have[at] = m[0] + "|" + m[1] + (args[1] == "off" ? "|off" : "");
             save();
@@ -243,6 +253,8 @@ static class VicerpfStub
             have.Add(title + "|" + version);
         else
             have[was] = title + "|" + version;
+        Directory.CreateDirectory(package(title));
+        File.WriteAllText(Path.Combine(package(title), "vicerpf-mod.json"), version);  // written anew, also for the same version
         save();
         clash();
         Console.Error.WriteLine("note: common.rpf: entry b25191f9e85dfda4 is 341 bytes, the new contents 140: so common.rpf is rebuilt, not written in place, and needs the mod loader's signature switch");

@@ -477,12 +477,13 @@ namespace KeroseneSetup
         // The list, and the size and time of every file vicerpf builds or keeps for a mod in it. It's the same again after a
         // change that was undone, and another one after a change that went through, as those write some of them anew. Only
         // building mods without any archive again leaves it the same, and then nothing changed either. A folder of a mod that
-        // isn't on the list doesn't count: vicerpf couldn't delete it yet. null when it can't be told.
-        static string State(Target t, GameMods list)
+        // isn't on the list doesn't count: vicerpf couldn't delete it yet. The archives can be the player's own too, and may be left
+        // out. null when it can't be told.
+        public static string State(Target t, GameMods list, bool archives = true)
         {
             try
             {
-                var files = Archives(t).Concat(list.Mods.SelectMany(m => Under(Path.Combine(t.Mods, @"vicerpf\packages", m.Name))));
+                var files = (archives ? Archives(t) : new FileInfo[0]).Concat(list.Mods.SelectMany(m => Under(Path.Combine(t.Mods, @"vicerpf\packages", m.Name))));
                 return String.Join("\n", list.Mods.Select(m => m.Name + "|" + m.Version + "|" + m.Off).Concat(
                     files.Select(f => f.FullName + "|" + f.Length + "|" + f.LastWriteTimeUtc.Ticks).OrderBy(f => f, StringComparer.Ordinal)));
             }
@@ -495,9 +496,11 @@ namespace KeroseneSetup
 
         // All or nothing: after a stop or a failure the mods folder is put back before anyone hears about it. One that comes
         // after everything was written changes nothing any more, so then it's done. When neither is sure, it throws Unsure.
+        // Every change but a rebuild shows in the list or in the mod's own files. So only a rebuild is told by the archives.
         List<string> Change(Target t, string game, Action<int, string> status, CancellationToken cancel, params string[] words)
         {
-            string before = State(t, Ready(t, game, cancel));
+            bool rebuild = words[1] == "redeploy";
+            string before = State(t, Ready(t, game, cancel), rebuild);
             Result result = null;
             try
             {
@@ -512,7 +515,7 @@ namespace KeroseneSetup
                 {
                     var list = List(t, game);
                     if (list.Unfinished == null)
-                        now = State(t, list);
+                        now = State(t, list, rebuild);
                 }
                 catch (Exception x)
                 {

@@ -136,6 +136,22 @@ namespace KeroseneSetup
                 said = pc.Ask("gamemods", on);
                 Is(list() == "First mod 1.1, Second mod 2.0" && lines(said["conflicts"]) == "First mod and Second mod change the same file, version.txt. Second mod’s whole file replaces what the mods before it did.",
                    "mods that meet say who wins: " + lines(said["conflicts"]));
+
+                // Changed by something else after the review.
+                string kept = Path.Combine(mods, @"vicerpf\mods.txt"), theirs = File.ReadAllText(kept), extra = Path.Combine(mods, @"rpf\mine.rpf");
+                look = pc.Ask("review", ask("remove", named("First mod")));
+                File.WriteAllText(kept, theirs.Replace("First mod|1.1", "First mod|2.0"));
+                before = state();
+                done = pc.Commit(look);
+                Is(!(bool)done["done"] && ((string)done["error"]).Contains("changed since you looked this over") && L(done["stuck"]).Length == 0 && state() == before, "another version than the one in the review isn't removed: " + done["error"]);
+                File.WriteAllText(kept, theirs);
+                look = add(ModZip(pc, "Third mod"));
+                File.WriteAllText(extra, "my own");
+                before = state();
+                done = pc.Commit(look);
+                Is(!(bool)done["done"] && ((string)done["error"]).Contains("changed since you looked this over") && state() == before, "nor is a mod added when the archives changed: " + done["error"]);
+                File.Delete(extra);
+
                 look = add(ModZip(pc, "Old build"));
                 Is(lines(look["warnings"]) == "It’s made for version 1.0.1.0 of the game, and yours is 1.0.2.1. It may not work.", "a mod for another version of the game warns: " + lines(look["warnings"]));
                 works(look);
@@ -231,6 +247,21 @@ namespace KeroseneSetup
                 };
                 done = pc.Commit(look);
                 Is(!(bool)done["done"] && (bool)done["cancelled"] && state() == before, "stopping halfway puts it all back: " + done["error"]);
+
+                // An archive of the player's own that changes meanwhile isn't the mod.
+                File.WriteAllText(extra, "my own");
+                look = add(ModZip(pc, "Slow"));
+                pc.Bridge.Progress = (p, f) =>
+                {
+                    if (p != 20)
+                        return;
+                    File.WriteAllText(extra, "my own, saved again");
+                    pc.Ask("cancel");
+                };
+                done = pc.Commit(look);
+                Is(!(bool)done["done"] && (bool)done["cancelled"] && L(done["said"]).Length == 0 && !list().Contains("Slow"), "a mod that was stopped isn't in because another file changed: " + lines(done["said"]) + done["error"]);
+                File.Delete(extra);
+                Is(state() == before, "and it's all back");
 
                 // Another program has the mod loader open meanwhile, so the old one can't go back. That one is in the backup.
                 look = add(ModZip(pc, "Slow"));
@@ -354,6 +385,16 @@ namespace KeroseneSetup
                 look = pc.Ask("review", ask("remove", named("First mod")));
                 done = pc.Commit(look);
                 Is((bool)done["done"] && list() == "" && File.Exists(loader) && lines(done["said"]).StartsWith("The mod loader stays, for the files of your own"), "and when the player has archives of their own: " + lines(done["said"]) + done["error"]);
+                works(add(first));
+                look = pc.Ask("review", ask("remove", named("First mod")));
+                says("loader");
+                done = pc.Commit(look);
+                says("");
+                Is((bool)done["done"] && list() == "" && (bool)done["backup"] && lines(done["said"]).StartsWith("The mod loader couldn’t be put back") && lines(done["said"]).Contains("00000.bak"),
+                   "a mod loader that can't come back isn't said to stay: " + lines(done["said"]) + done["error"]);
+                string saved = Directory.GetFiles(Path.Combine(pc.Found.Home, "Backups"), "00000.bak", SearchOption.AllDirectories).OrderBy(File.GetCreationTimeUtc).Last();
+                File.Copy(saved, loader, true);
+                Is(File.ReadAllText(loader).EndsWith("0.2.10"), "and the backup has it under that name");
                 says("leftovers");
                 Is(L(pc.Ask("review", ask("rebuild", ""))["changes"]).Length == 0, "cleaning up leaves it then too");
                 File.Delete(mine);

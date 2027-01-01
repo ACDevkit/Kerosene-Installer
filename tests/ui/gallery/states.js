@@ -135,7 +135,7 @@ group('Review','Everything a task will change, before it starts.',[
  ['review-addons','Add mods','',async()=>{await shelf(1);DO.cart('lights');await task('addons',[0])},/Add to Kerosene.*Traffic Lights Plus/],
  ['review-drop','Remove mods','',async()=>{await shelf();S.picked=new Set([0,2]);DO.modremove();await planned()},/Remove mods.*Stunt Cam.*from the Workshop.*My own menu.*your own.*Remove what they saved too.*12 files/],
  ['review-back','Go back to a backup','',async()=>{await pointed();DO.goback('b3');await planned()},/Restore Kerosene.*Back to how it was on.*VODKA goes from Kerosene 0\.15\.0 to 0\.14\.5.*settings stay/],
- ['review-game','A game mod dropped in','',()=>gamezip(),/Add a game mod.*Harbour Lights.*Game mod, 1\.0, from Game mod\.zip.*Where.*VODKA.*The game archives it’s for.*vicerpf puts everything back.*few minutes/],
+ ['review-game','A game mod dropped in','',()=>gamezip(),/Add a game mod.*Harbour Lights.*Game mod, 1\.0, from Game mod\.zip.*Where.*VODKA.*The game archives it’s for.*vicerpf puts back what it changed\. If it can’t, the app tells you.*few minutes/],
  ['review-game-list','A game mod, with every archive it changes','listed',()=>gamezip(1),/Harbour Lights.*3 file changes.*2 new, 1 replaced/],
  ['review-game-warn','Made for another version of the game','warns',()=>gamezip(),/made for version 1013\.15.*Go on, with the warnings above.*switch it off or remove it/],
  ['review-game-off','Switch off a game mod','',async()=>{await shelf();DO.gameturn(0);await planned()},/Switch off a game mod.*stays on the list.*Neon Signs/],
@@ -166,6 +166,7 @@ group('Progress and result','Writing, finishing, and everything that can go wron
  ['end-cancelled','Cancelled','',()=>over('update',[1],{cancelled:true}),/Cancelled.*put back the way it was/],
  ['end-failed','It failed halfway','',()=>over('update',[1],{error:'There is not enough space on the disk.'}),/Nothing was changed.*not enough space/],
  ['end-game','A game mod that couldn’t be put back','fails&stuck',async()=>{await gamezip();run();await till(()=>S.task.stage==='failed')},/Some files need you.*open Mods: vicerpf goes on with it there.*not enough space/],
+ ['end-loader','A mod loader that couldn’t be put back','',()=>over('gameadd',[0],{error:'The operation was canceled.',cancelled:true,stuck:['D:\\Games\\VODKA\\mods\\vicerpf_mods.dll']},{mod:{name:'Harbour Lights'}}),/Some files need you.*Only the mod loader isn’t.*00000\.bak.*Open the backup/],
  ['end-stuck','Files that couldn’t be put back','',()=>over('update',[1],{error:'The disk was removed.',stuck:['D:\\Games\\LARP\\mods\\Kerosene.asi','D:\\Games\\LARP\\mods\\ViceHook.dll']}),/Some files need you.*2 files couldn’t be put back.*Open the backup/]]);
 
 group('Settings','',[

@@ -26,7 +26,7 @@ Game mods change the game itself, like its textures, sounds or map. The app adds
 
 ![The review: the mod, where it goes, and the files that change](guide-game-review.webp)
 
-**5. Press Add.** It can take a few minutes. Keep the game closed. If you cancel, vicerpf puts everything back.
+**5. Press Add.** It can take a few minutes. Keep the game closed. If you cancel, vicerpf puts back what it changed. If it can't, the app tells you.
 
 ![Adding: which archive it's building, and how far it is](guide-game-run.webp)
 
@@ -116,12 +116,14 @@ What isn't here comes from vicerpf itself, about that one mod. It says which fil
 | --- | --- |
 | **Close … and try again** | The game or the emulator is open. Close it. The app never does that for you. |
 | **Another program has one of the files open** | Close the game, and any program that has the mod open. Then try again. |
-| **There is not enough space on the disk** | Make room on the drive with the mods folder. Everything was put back. |
+| **There is not enough space on the disk** | Make room on the drive with the mods folder, then try again. |
 | **The mod changed since you looked it over** | Its ZIP or folder changed after the review. Review it again. |
+| **The game mods there changed since you looked this over** | Something else changed them after the review, such as vicerpf itself. Review it again. |
 | **It was done before it could be stopped** | You pressed Cancel too late, so the mod is in. Remove it if you don't want it. |
 | **It's done, but something went wrong at the end** | The mod is in. If there's more after it, that's what went wrong. |
 | **The game or another program still has an old archive open** | Close it. Then press **Clean up** under **Mods**. |
 | **The mod loader stays, for the files of your own** | Nothing. You have files in the `rpf` or `loose` folder that need it. |
+| **The mod loader couldn't be put back**, or **Only the mod loader isn't** | Close the game. If there's a backup, press **Open the backup**, copy `00000.bak` into the mods folder and name it `vicerpf_mods.dll`, in place of the one that's there. |
 | **It stopped, and the app can't tell whether everything was put back** | Close the game and open **Mods**. vicerpf goes on with it there. |
 | **vicerpf stopped before it finished, and didn't say why** | Try again. An antivirus program can do this. If it stays, report it with the log. |
 | **This version of vicerpf answers in a way the app doesn't know** | Update the app. |

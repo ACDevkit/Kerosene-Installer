@@ -67,11 +67,14 @@ function wear(i,k){const e=cur(),m=e.items[i],l=m&&m.looks[k];if(!l)return;
 const gamemods=()=>{const e=cur();if(e&&e.state!=='no')ask('gamemods',{target:e.id}).then(x=>x,x=>({works:true,here:true,used:true,game:true,mods:[],conflicts:[],trouble:x.message})).then(x=>{if(!cur()||cur().uid!==e.uid)return;S.rpf={uid:e.uid,...x};if(route.p==='mods'&&S.tab===0)draw()})};
 // Where the game is, for an emulator that doesn't say.
 const gamefolder=then=>{const e=cur();ask('gamefolder',{target:e.id}).then(x=>{if(!x||!cur()||cur().uid!==e.uid)return;S.rpf={uid:e.uid,...x};draw();then?then():toast('The app remembers where your game is')},failed)};
-const getrpf=then=>{const e=cur();if(S.getting)return;S.getting=true;draw();toast('Getting vicerpf from GitHub');ask('gameget',{target:e.id}).then(x=>{S.getting=false;S.rpf={uid:e.uid,...x};draw();then?then():toast('vicerpf is ready')},x=>{S.getting=false;draw();failed(x)})};
+const getrpf=then=>{const e=cur();if(S.getting)return;S.getting=true;draw();toast('Getting vicerpf from GitHub');ask('gameget',{target:e.id}).then(x=>{S.getting=false;const same=cur()&&cur().uid===e.uid;if(same)S.rpf={uid:e.uid,...x};else if(route.p==='mods')gamemods();draw();same&&then?then():toast('vicerpf is ready')},x=>{S.getting=false;draw();failed(x)})};
 // One goes in at a time, with a review of its own. What's missing for it is said first.
-function gameadd(m){const e=cur(),t=S.task;
- if(t&&t.stage==='review'&&t.mode!=='gameadd'){box('Game mods go in one at a time',m.name+' changes the game itself, so it gets a review of its own. Finish or cancel this one, then add it again.',[['Close']]);return}
- ask('gamemods',{target:e.id}).then(g=>{if(!cur()||cur().uid!==e.uid)return;S.rpf={uid:e.uid,...g};const go=()=>{if(route.p==='task')back();start('gameadd',[S.cur],{mod:m})};
+function gameadd(m){const e=cur();
+ // Asked again after every wait: another task can have begun meanwhile.
+ const taken=()=>{const t=S.task;if(t&&t.stage==='run'){toast('Add '+m.name+' again when this is done');return true}
+ if(t&&t.stage==='review'&&t.mode!=='gameadd'){box('Game mods go in one at a time',m.name+' changes the game itself, so it gets a review of its own. Finish or cancel this one, then add it again.',[['Close']]);return true}};
+ if(taken())return;
+ ask('gamemods',{target:e.id}).then(g=>{if(!cur()||cur().uid!==e.uid)return;S.rpf={uid:e.uid,...g};if(taken())return;const go=()=>{if(taken())return;if(route.p==='task')back();start('gameadd',[S.cur],{mod:m})};
   if(!g.works)box('Not on '+e.name+' yet',m.name+' is a game mod. So far the app adds them on LarpCity, VODKA, the VIctory builds, and a LARP that’s new enough to load mods.',[['Close']]);
   else if(!kero(e))box('Kerosene comes first','Install Kerosene on '+e.name+', then add '+m.name+' again.',[['Close'],['Install Kerosene',()=>DO.install(S.cur),1]]);
   else if(!g.here)box('Game mods use vicerpf','To add '+m.name+', the app needs vicerpf. It’s a free program of its own that builds mods into the game’s archives.\n\nThe app downloads it from github.com/0x000NULL/vicerpf, checks it, and only runs it for your game mods.',[['Not now'],['Get vicerpf',()=>getrpf(()=>gameadd(m)),1]]);
@@ -101,7 +104,7 @@ function seek(q){
 function show(){$('#hits').innerHTML=(hits.length?h`${hits.map((x,i)=>h`<button class="hit" role="option" tabindex="-1" data-do="hit" data-a="${i}" aria-selected="${i===hit}">${ic(x[0])}${x[1]}<span>${x[2]}</span></button>`)}`:h`<p class="muted" style="padding:16px 18px">Nothing matches.</p>`).s;const s=$('#hits [aria-selected=true]');if(s)s.scrollIntoView({block:'nearest'})}
 
 // ---- Tasks ---------------------------------------------------------------------------------------------------------
-function start(mode,ids,more){if(S.game){toast('Close the game first');return}
+function start(mode,ids,more){if(S.game){toast('Close the game first');return}if(S.task&&S.task.stage==='run')return;
  unlook();trail.push([route,view.scrollTop,mark(document.activeElement)]);S.task={mode,ids,...more,came:route,wide:ids.length>1&&ids.length<5,stage:'review',plan:null,agree:{},set:{},wear:'',dress:[],menu:null,p:0,at:0,file:''};route={p:'task',a:''};draw(true);const f=view.querySelector('h1');if(f)f.focus({preventScroll:true});plan()}
 // The mods picked, from the Workshop and the player's own.
 const bag=own=>[...S.cart.values()].filter(x=>!!x.own===!!own&&!x.along).map(x=>x.id);
@@ -121,7 +124,7 @@ function run(){const t=S.task;if(!t||t.stage!=='review'||!t.plan||!t.plan.change
 function ended(t,x){if(dlg.open)dlg.close();t.backup=x.backup;t.stuck=x.stuck;t.said=x.said;
  if(x.done){flame.level=.16;flame.hit(innerWidth*.7,innerHeight*.8,1.4);t.stage='done';if(t.mode==='install'||t.mode==='addons'){t.looks=[...S.cart.values()].every(x=>x.type==='theme');t.wears=(t.dress.find(l=>l.key===t.wear)||{}).name;S.cart.clear()}}
  else{flame.level=0;t.stage='failed';const some=x.stuck.length;t.title=some?'Some files need you':x.cancelled?'Cancelled':'Nothing was changed';
-  t.lead=some&&t.mod?'It stopped, and the app can’t tell whether everything was put back. Close the game and open Mods: vicerpf goes on with it there.':some?'It stopped, and '+plural(some,'file')+' couldn’t be put back. The originals are in the backup.':x.cancelled?'Every file was put back the way it was.':'It stopped, and every file is as it was.';t.error=x.cancelled&&!some?'You can start again whenever you like.':x.error}
+  t.lead=some&&t.mod?(x.stuck.some(f=>/\\rpf$/i.test(f))?'It stopped, and the app can’t tell whether everything was put back. Close the game and open Mods: vicerpf goes on with it there.':'It stopped, and the mods are as they were. Only the mod loader isn’t.')+(x.backup?' The mod loader from before is in the backup, as 00000.bak: copy it into the mods folder and name it vicerpf_mods.dll.':''):some?'It stopped, and '+plural(some,'file')+' couldn’t be put back. The originals are in the backup.':x.cancelled?'Every file was put back the way it was.':'It stopped, and every file is as it was.';t.error=x.cancelled&&!some?'You can start again whenever you like.':x.error}
  draw(true)}
 heard=m=>{if(m.fetched!==undefined){fetched(m.fetched);return}if(m.game){playing(m.game);return}if(m.found){found(m.found);return}const t=S.task;if(!t||t.stage!=='run')return;
  if(m.closing){if(!t.stop)box('Stop and put everything back?','The app is still changing files. It can stop now and put back every file it changed, or finish first.',[['Keep going'],['Stop and put back',()=>DO.cancel(),1]]);return}

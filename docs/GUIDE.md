@@ -20,7 +20,7 @@ Download `Kerosene-Installer.exe` from [the latest release](https://github.com/A
 Get-FileHash .\Kerosene-Installer.exe
 ```
 
-**What it connects to.** GitHub, for the latest Kerosene, ViceHook and Kerosene Installer. kerosene.gg, when you open Mods. GitHub again for [vicerpf](https://github.com/0x000NULL/vicerpf), only if you add game mods. It sends nothing about you or your PC beyond the request itself, and has no telemetry. Links, such as Discord or Ko-fi, open in your browser, and only when you press them.
+**What it connects to.** GitHub, for the latest Kerosene, ViceHook and Kerosene Installer. kerosene.gg, when you open Mods. GitHub again for [vicerpf](https://github.com/0x000NULL/vicerpf), only for game mods: when you press Get vicerpf, and when you add one, switch one on or rebuild them. It sends nothing about you or your PC beyond the request itself, and has no telemetry. Links, such as Discord or Ko-fi, open in your browser, and only when you press them.
 
 ## Your emulators
 
@@ -168,7 +168,7 @@ These change the game itself, like its textures, sounds or map. They're ZIPs or 
 - **Switch one off, or remove it.** Removing the last one takes the mod loader out too, unless you have files of your own for it in the `rpf` or `loose` folder.
 - **Rebuild them** after the game was updated. The page says when that's needed. If an old archive was open when its mod went, **Clean up** there deletes it.
 
-**Saves > Kerosene backups** doesn't cover game mods, because their archives are too big to copy each time. If adding one fails or you cancel, vicerpf puts everything back. If it was done already, the app says so. To go back to an older version of a mod, add its ZIP again.
+**Saves > Kerosene backups** doesn't cover game mods, because their archives are too big to copy each time. If adding one fails or you cancel, vicerpf puts back what it changed, and the app tells you if it can't. If it was done already, the app says so. To go back to an older version of a mod, add its ZIP again.
 
 ## Saves
 

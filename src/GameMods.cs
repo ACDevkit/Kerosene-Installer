@@ -103,7 +103,7 @@ namespace KeroseneSetup
         // What the last review of a game mod found. It goes with "reviewed".
         sealed class GameTask
         {
-            public string What, Name, Game, Path, Stamp;
+            public string What, Name, Game, Path, Stamp, Mods;
             public bool Anyway;
         }
         GameTask task;
@@ -241,7 +241,7 @@ namespace KeroseneSetup
             // Taking something away has to work without GitHub, and with the vicerpf that put it there.
             string news = what == "add" || what == "on" || what == "rebuild" ? Rpf.Fetch() : null;
             var list = Rpf.Ready(t, game, cancel);
-            var now = new GameTask { What = what, Name = name, Game = game };
+            var now = new GameTask { What = what, Name = name, Game = game, Mods = Vicerpf.State(t, list) };
             List<GameWrite> writes = null;
             string version = "";
             if (what == "add")
@@ -318,6 +318,7 @@ namespace KeroseneSetup
             {
                 t.CheckClosed();
                 Files.Require(now.Path == null || GameFile.Stamp(now.Path) == now.Stamp, "The mod changed since you looked it over. Review it again.");
+                Files.Require(Vicerpf.State(t, Rpf.Ready(t, now.Game, cancel)) == now.Mods, "The game mods there changed since you looked this over. Review it again.");
                 batch.Commit((percent, file) => {}, cancel);
                 placed = true;
                 said = now.What == "add" ? Rpf.Add(t, now.Game, now.Path, now.Anyway, status, cancel)
@@ -326,7 +327,9 @@ namespace KeroseneSetup
                 if (now.What == "remove" && batch.Changes.Count > 0 && OwnGameFiles(t, Try(() => Rpf.List(t, now.Game).Leftovers) ?? new List<string>()))
                 {
                     Back(batch, c => true);
-                    said.Add("The mod loader stays, for the files of your own in the mods folder’s rpf or loose folder.");
+                    said.Add(batch.Stuck.Count == 0 ? "The mod loader stays, for the files of your own in the mods folder’s rpf or loose folder."
+                             : "The mod loader couldn’t be put back, and the files of your own in the mods folder’s rpf or loose folder need it. In the backup it’s " +
+                               Path.GetFileName(batch.Changes[0].Backup) + ": copy that into the mods folder and name it vicerpf_mods.dll.");
                 }
                 status(100, "");
                 SetupLog.Write("install.done mode=game-" + now.What);
