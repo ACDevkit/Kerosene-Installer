@@ -4,6 +4,8 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Net;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -151,6 +153,35 @@ namespace KeroseneSetup
                 done = pc.Commit(look);
                 Is(!(bool)done["done"] && ((string)done["error"]).Contains("changed since you looked this over") && state() == before, "nor is a mod added when the archives changed: " + done["error"]);
                 File.Delete(extra);
+
+                // A folder the app can't look into: nobody can tell then whether something changed.
+                var shut = Directory.CreateDirectory(Path.Combine(mods, @"rpf\shut"));
+                var rule = new FileSystemAccessRule(WindowsIdentity.GetCurrent().User, FileSystemRights.ListDirectory, AccessControlType.Deny);
+                Action<bool> close = denied =>
+                {
+                    var rights = shut.GetAccessControl();
+                    if (denied)
+                        rights.AddAccessRule(rule);
+                    else
+                        rights.RemoveAccessRule(rule);
+                    shut.SetAccessControl(rights);
+                };
+                before = state();
+                look = pc.Ask("review", ask("remove", named("First mod")));
+                string refused;
+                close(true);
+                try
+                {
+                    done = pc.Commit(look);
+                    refused = pc.Refused("review", ask("remove", named("First mod")));
+                }
+                finally
+                {
+                    close(false);
+                }
+                Is((refused ?? "").Contains("couldn’t read every file"), "no review without knowing what's there: " + refused);
+                Is(!(bool)done["done"] && ((string)done["error"]).Contains("couldn’t read every file") && L(done["stuck"]).Length == 0 && state() == before, "and no change either: " + done["error"]);
+                shut.Delete();
 
                 look = add(ModZip(pc, "Old build"));
                 Is(lines(look["warnings"]) == "It’s made for version 1.0.1.0 of the game, and yours is 1.0.2.1. It may not work.", "a mod for another version of the game warns: " + lines(look["warnings"]));

@@ -119,11 +119,12 @@ What isn't here comes from vicerpf itself, about that one mod. It says which fil
 | **There is not enough space on the disk** | Make room on the drive with the mods folder, then try again. |
 | **The mod changed since you looked it over** | Its ZIP or folder changed after the review. Review it again. |
 | **The game mods there changed since you looked this over** | Something else changed them after the review, such as vicerpf itself. Review it again. |
+| **The app couldn't read every file of the game mods there** | Close the game, and any program that uses the mods folder. Then try again. If it stays, check that Windows lets you open every folder inside `rpf` and `vicerpf` in the mods folder. |
 | **It was done before it could be stopped** | You pressed Cancel too late, so the mod is in. Remove it if you don't want it. |
 | **It's done, but something went wrong at the end** | The mod is in. If there's more after it, that's what went wrong. |
 | **The game or another program still has an old archive open** | Close it. Then press **Clean up** under **Mods**. |
 | **The mod loader stays, for the files of your own** | Nothing. You have files in the `rpf` or `loose` folder that need it. |
-| **The mod loader couldn't be put back**, or **Only the mod loader isn't** | Close the game. If there's a backup, press **Open the backup**, copy `00000.bak` into the mods folder and name it `vicerpf_mods.dll`, in place of the one that's there. |
+| **The mod loader couldn't be put back**, or **Only the mod loader isn't** | Close the game. If there's a backup, press **Open the backup**, copy `00000.bak` into the mods folder and name it `vicerpf_mods.dll`, in place of the one that's there. If there's no backup, you had no mod loader before. Leave the new one if **Game mods** lists a mod, or if something else put it there since. If not, you can delete `vicerpf_mods.dll` from the mods folder. It does nothing without mods. |
 | **It stopped, and the app can't tell whether everything was put back** | Close the game and open **Mods**. vicerpf goes on with it there. |
 | **vicerpf stopped before it finished, and didn't say why** | Try again. An antivirus program can do this. If it stays, report it with the log. |
 | **This version of vicerpf answers in a way the app doesn't know** | Update the app. |

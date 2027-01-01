@@ -241,7 +241,7 @@ namespace KeroseneSetup
             // Taking something away has to work without GitHub, and with the vicerpf that put it there.
             string news = what == "add" || what == "on" || what == "rebuild" ? Rpf.Fetch() : null;
             var list = Rpf.Ready(t, game, cancel);
-            var now = new GameTask { What = what, Name = name, Game = game, Mods = Vicerpf.State(t, list) };
+            var now = new GameTask { What = what, Name = name, Game = game, Mods = Now(t, list) };
             List<GameWrite> writes = null;
             string version = "";
             if (what == "add")
@@ -294,6 +294,15 @@ namespace KeroseneSetup
                                        .Concat((writes ?? new List<GameWrite>()).Select(w => new { what = What(w, writes), path = t.Mods + "\\" + w.Path })) };
         }
 
+        // The game mods as they are now, for the review and again before anything is written. Without it the app can't tell
+        // whether they changed in between.
+        static string Now(Target t, GameMods list)
+        {
+            string now = Vicerpf.State(t, list);
+            Files.Require(now != null, "The app couldn’t read every file of the game mods there. Nothing was changed. Close the game and try again.");
+            return now;
+        }
+
         // A file that takes the name of one that moved replaces it, as the player sees it.
         static string What(GameWrite w, List<GameWrite> all)
         {
@@ -318,7 +327,7 @@ namespace KeroseneSetup
             {
                 t.CheckClosed();
                 Files.Require(now.Path == null || GameFile.Stamp(now.Path) == now.Stamp, "The mod changed since you looked it over. Review it again.");
-                Files.Require(Vicerpf.State(t, Rpf.Ready(t, now.Game, cancel)) == now.Mods, "The game mods there changed since you looked this over. Review it again.");
+                Files.Require(Now(t, Rpf.Ready(t, now.Game, cancel)) == now.Mods, "The game mods there changed since you looked this over. Review it again.");
                 batch.Commit((percent, file) => {}, cancel);
                 placed = true;
                 said = now.What == "add" ? Rpf.Add(t, now.Game, now.Path, now.Anyway, status, cancel)
