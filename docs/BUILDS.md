@@ -1,6 +1,6 @@
 # How each build is recognised and started
 
-`src/Builds.cs` holds this as code. Checked on 29 December 2026 by reading each build's source, start files, release lists and README, and by searching the text of the copies on one PC. **Play was tried with the real game, VODKA among them, by 29 December 2026, but not with every build here.** Builds change weekly, so check a build again before relying on its row.
+`src/Builds.cs` holds this as code. Checked on 29 December 2026 by reading each build's source, start files, release lists and README, and by searching the text of the copies on one PC. Checked again on 1 January 2027 for what Kerosene supports. **Play was tried with the real game, VODKA among them, by 29 December 2026, but not with every build here.** Builds change weekly, so check a build again before relying on its row.
 
 ## Rules
 
@@ -18,13 +18,13 @@
 | --- | --- | --- | --- |
 | VODKA, Vodka Biscuit, VODKA Legacy | `vodka-launcher.exe` that has `create_desktop_shortcut` in it | `vodka-launcher.exe --play` | Yes |
 | VODKA-RDNA from 1.5.0-pre.1 | the same | the same | Yes |
-| Vodka Continued | `vodka-continued-launcher.exe` | `--play`. Its native version, the default since 1.1.4, runs the game as `%APPDATA%\app.skuza.vodka\cache\native\<ID>\larp.exe` | Yes |
+| Vodka Continued | `vodka-continued-launcher.exe` | `--play`. Its native version, the default since 1.1.4, runs the game as `native\<ID>\larp.exe` in `%APPDATA%\app.skuza.vodka\cache`, or in `cacheDir` of its `launcher-config.json` | Yes |
 | LARP, LarpCity, LARP-AMD, larp-frontier | `bin\larp.exe` and `series-x.cmd` | the script `series-x.cmd` names, with `-SeriesS` for Series S | Yes |
 | Bandaid | `Bandaid.exe` and `bin\larp.exe` | the same script | Yes |
-| GIMZZY | `COPYRIGHT-GIMZZY.txt` | `bin\menu.ps1 -Quick`, in its own window. `GimzzyLarp.exe --play` writes over the player's choices | Yes |
+| GIMZZY | `COPYRIGHT-GIMZZY.txt` | `bin\menu.ps1 -Quick`, in its own window. `GimzzyLarp.exe --play` writes over the player's choices. Version 6 has no menu there: `Gimzzy Launcher.exe --quick` | Yes |
 | LARP-More-Better | `larp-launcher.exe` that has `--play` in it | `larp-launcher.exe --play` | Yes |
 | Nerr, Nerr 7 | `Nerr Launcher.exe` or `Nerr.exe`, and `runtime\bin` | `--play` | Yes |
-| Foxhound, Ocean Drive | `Foxhound.exe` or `OceanDrive.exe`, and `victory.exe` | `--play` | Yes |
+| Foxhound, Ocean Drive | `Foxhound.exe` or `OceanDrive.exe`, and `victory.exe` | `--play`. Ocean Drive has `OceanDrive-AMD.exe` too, for a PC with an AMD card and none from NVIDIA | Yes |
 | VIctory - Bogdy | `VIctory-Bogdy-Launcher.exe` | `--play`. It says why it failed in `mobile-play.log` | Yes |
 | Darner | `darner*.exe` with `DARNER_GAME_DIR` in it | the program itself, beside the game or with that setting | Yes, unless `%LOCALAPPDATA%\darner` is a link |
 | VIctory SandBar, VIctory-NVIDIA | `scripts\play-nvidia.ps1`; `victory.exe` with `victory-settings.txt` in it | `Play-VIctory.cmd -NoStartScreen`; the program itself | Yes |
@@ -32,9 +32,11 @@
 | Leila | `leila*.exe` that has `dev.tshado.leila` in it | `--play` | Yes |
 | Tequila from 0.8.1 | `tequila-launcher.exe` that has `--play` in it | `tequila-launcher.exe --play` | Yes |
 | Coroq | `coroq-desktop.exe` | `--play "<the game>"`, from the library in its settings | Yes |
-| VCRR | `vcrr-launcher.exe` | `bin\launch.ps1` | Yes |
+| VCRR | `vcrr-launcher.exe` | `bin\launch.ps1`, which starts the classic version | Yes |
 | ReVIve | `revive.exe` and `revive-runtime.exe` | `--play` | Yes |
-| Kestrel Next | `start-kestrel-next.cmd` | that file | Yes |
+| Kestrel Next | `start-kestrel-next.cmd` | that file. From 0.40 on it starts the native version, which keeps mods off; `start-kestrel-classic.cmd` starts the other, with saves of its own | Yes |
+| EngineHook | `enginehook.exe` | `enginehook.exe play`, as its own Play button does, with its choices for the intro and full screen from `data\settings\enginehook-settings.txt`. The launcher is the same program without `play`, so only a start with `play` counts as the game | Yes, from 0.15.7 |
+| CNF 2.0 | `bin\cnf.exe`, without a `series-x.cmd` | `launch.cmd`. It asks for the game the first time and keeps it in `%LOCALAPPDATA%\cnf\game.txt` | Yes, from 0.15.7 |
 | FUNK | `funk-launcher.exe` | `--play` | As LARP |
 | sixmoon | `bin\sixmoon.exe` | `play "<the game>"`, with the program for the graphics card. Skips its cloud saves and automatic save backup | By the rule |
 | LarpRTX | `larp-rtx-launcher.exe` | `--play` | By the rule |
@@ -66,6 +68,8 @@ As its own installer does it, from Kerosene 0.15.5 on. `src/Homes.cs` holds the 
 | Nerr 7; older Nerr | `runtime\kerosene`; `runtime\mods` | F11; F5 |
 | SHADDER 12, SHADDER Native | `engine\mods` and `engine\mods-optional`. Its Mod Menu is in `shadder-v12.ini`, or `shadder-native.ini` for both of Native's engines | F4 |
 | MiniXS | `%LOCALAPPDATA%\larp\mods` | F4 |
+| EngineHook | `mods` beside the program, no loader. Nothing starts from `data\mods`: that's for changed game files | F4 |
+| CNF 2.0 | `mods`, and the loader in `bin` | F7 |
 | VIctory, Foxhound, Ocean Drive | `%LOCALAPPDATA%\victory\mods` | F7 |
 | VIctory - Bogdy | `mods` of the version that's chosen, one up from its `native` folder | F4 |
 | Darner | `%LOCALAPPDATA%\darner\mods` | F6 |
@@ -75,14 +79,14 @@ These load one folder in AppData, wherever their program is, and need no loader:
 
 | Build | Folder in `%LOCALAPPDATA%` | Menu key |
 | --- | --- | --- |
-| Coroq | `Coroq\kerosene`, listed under `scriptHooks` in `%APPDATA%\Coroq\settings` | F7 |
+| Coroq | `Coroq\kerosene`, listed under `scriptHooks` in `%APPDATA%\Coroq\settings`. Portable: `portable\Local` and `portable\Roaming` beside `Coroq.exe` take their place | F7 |
 | Suspect | `Suspect\mods`, or in the folder its `home.txt` or `SUSPECT_HOME` names | F4, or F6 with Suspect Native |
 | Leila | `Leila\mods` | F3 |
 | Clancy | `clancy\mods` | F4, or F6 with its native engine |
 | Mandy | `leonida\mods` | F2 |
-| VCRR | `vcrr\mods` | F4 |
+| VCRR | `vcrr\mods`, only when its own folder isn't known. Else `mods` in that, the only one its native version reads | F4 |
 | Kestrel Next | `kestrel-next\mods` | F4 |
-| ReVIve | `VictoryX\mods` | F4 |
+| ReVIve | `ReVIve\mods`; `VictoryX\mods` up to 30 December 2026 | F4 |
 
 The last five load mods beside their program before those, and Leila the ones in `engines`. A Kerosene that's there already is the one that runs, so the app looks after that one, and updates the one in AppData along with it.
 

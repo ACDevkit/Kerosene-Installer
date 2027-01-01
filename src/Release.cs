@@ -16,6 +16,10 @@ namespace KeroseneSetup
         public const string NewLaunchers = "0.15.0-alpha";
         // And the first that knows Coroq, Suspect, Leila, clancy-larp, Mandy, vcrr, Kestrel Next and ReVIve.
         public const string MoreLaunchers = "0.15.5-alpha";
+        // And the first for EngineHook and CNF 2.0. The ViceHook in an older one closes the game at the start on EngineHook, and
+        // doesn't find it on CNF 2.0. NewestHook is the first ViceHook that knows both.
+        public const string NewestLaunchers = "0.15.7-alpha";
+        public const string NewestHook = "0.40.1";
         // The release that's built in, for installing offline. Build.ps1 reads it and both hashes below from here, and
         // tools\bundle_kerosene.ps1 changes them.
         public const string Bundled = "0.15.6-alpha";

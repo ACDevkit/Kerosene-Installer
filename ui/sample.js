@@ -18,6 +18,8 @@ window.sampleAnswer=(()=>{
  if(q.includes('crowd'))l=l.concat(['Tequila','GIMZZY','LarpCity','Vodka Continued','DarlingLucia','LARP-AMD','Bandaid','FUNK','Darner SandBar','VIctory - Bogdy','Nerr 6'].map(n=>E(n,V,'ready','F4','D:\\Games\\'+n+'\\mods')));
  const at=(id,kind,when,saves,size)=>({id,kind,when,saves,size}),points=[{key:'v',name:'VODKA',path:'C:\\Users\\you\\AppData\\Roaming\\app.skuza.vodka\\data\\7952987A\\saves',there:true,points:[at('h-1','auto','2026-12-25T14:10:00',4,3400000),at('k-2','before','2026-12-25T11:32:00',4,3390000),at('k-3','mine','2026-12-21T20:05:00',3,3100000),at('h-4','auto','2026-12-20T18:20:00',0,12476)]},
   {key:'l',name:'LARP',path:'C:\\Users\\you\\AppData\\Local\\larp\\data\\7952987A\\saves',there:true,points:[]}];
+ // EngineHook and CNF 2.0: waiting for the Kerosene that knows them, or with it.
+ if(q.includes('waits')||q.includes('newest'))l=l.concat([['EngineHook','F4','D:\\Games\\EngineHook'],['CNF 2.0','F7','D:\\Games\\cnf-2.0']].map(([n,key,at],i)=>E(n,q.includes('waits')||i?'':V,q.includes('waits')?'no':i?'none':'ready',key,at+'\\mods',[],q.includes('waits')?{hook:null,...(i&&q.includes('held')?{state:'held',version:'0.15.5-alpha',hook:'0.38.1'}:{}),needs:'0.15.7',why:n+' needs Kerosene 0.15.7 or newer, and this app has 0.15.6. Check for updates on Home. Once 0.15.7 is out, you can '+(i&&q.includes('held')?'update it here. The one that’s in there now may not work.':'install it here. You can start the game already.')}:{})));
  if(q.includes('odd')){l[1].spare=true;Object.assign(l[2],{state:'update',moved:true});}
  if(q.includes('nokey'))l[0].key='';
  if(q.includes('none'))l=[];if(q.includes('current'))l=l.slice(0,1).concat(l.slice(2,3));

@@ -107,7 +107,8 @@ namespace KeroseneSetup
         // so it's updated where it is, with its settings and addons.
         void PrepareOther(Target t, string mods, string arg)
         {
-            if (!File.Exists(Path.Combine(mods, "Kerosene.asi")) || Targets.Any(o => Files.CI.Equals(o.Mods, mods)))
+            bool twin = Files.CI.Equals(mods, t.Twin) && (Action == Mode.Install || Action == Mode.Update) && !File.Exists(Path.Combine(mods, "Kerosene.asi"));
+            if (!twin && !File.Exists(Path.Combine(mods, "Kerosene.asi")) || Targets.Any(o => Files.CI.Equals(o.Mods, mods)))
                 return;
             string root = Path.GetDirectoryName(mods);
             bool darner = t.Name == "Darner";
@@ -156,7 +157,8 @@ namespace KeroseneSetup
                 if (arg != "")
                     records.Add(t.Name + (darner || first ? "|vd|" : "|any|") + arg + "|" + mods);
             }
-            Batch.Notes.Add(first     ? runs + " It's updated too."
+            Batch.Notes.Add(twin      ? t.Name + " used another folder up to 2026-12-30, so Kerosene goes there too: " + mods
+                            : first   ? runs + " It's updated too."
                             : !darner ? "The Kerosene in " + mods + " is updated too. " + t.Name + " loads the one in " + t.Mods + " first."
                                   : "The Kerosene in " + mods + " is updated too. Only older versions of Darner read it.");
         }
@@ -323,6 +325,24 @@ namespace KeroseneSetup
             if (old != hash || previous.ContainsKey(key))
                 manifest.Add(key + "|" + hash);
             Batch.Put(path, bytes);
+        }
+
+        // ---- EngineHook -----------------------------------------------------------------------------------------------
+        void PrepareHooked(Target t, Package package, Dictionary<string, string> before)
+        {
+            if (TakeLoader(Path.Combine(t.Root, "xinput1_4.dll"), package, before, false))
+                Batch.Notes.Add("EngineHook loads its mods folder itself, so ViceHook's loader beside enginehook.exe goes.");
+            string wrong = Path.Combine(t.Data, "mods");
+            foreach (string path in new[] { Path.Combine(wrong, "Kerosene.asi"), Path.Combine(wrong, "ViceHook.dll") })
+                if (File.Exists(path) && !Files.CI.Equals(wrong, t.Mods))
+                {
+                    Files.NoLinks(path);
+                    Batch.Put(path, null);
+                    Batch.Notes.Add("A copy that EngineHook doesn't load from there goes: " + path);
+                }
+            Batch.Notes.Add(File.Exists(Path.Combine(wrong, @".enginehook\held-off"))
+                                ? "One more step: EngineHook keeps all mods off now, because the last game crashed or was force-closed. Turn them on again on its Mods page."
+                                : "After a game that crashed or was force-closed, EngineHook keeps all mods off, Kerosene too. Its Mods page turns them on again.");
         }
 
         // ---- Launchers that switch a mod off by its file's name -------------------------------------------------------

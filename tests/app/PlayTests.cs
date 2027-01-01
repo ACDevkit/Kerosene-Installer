@@ -34,7 +34,8 @@ class create_desktop_shortcut
             File.Copy(at + me + "".exe"", to + ""larp.exe"", true); Run(to + ""larp.exe"", ""run"");
             return 0;
         }
-        if (a[0] != ""run"") { Thread.Sleep(500); return 0; }
+        if (a.Length == 0) { Thread.Sleep(6000); return 0; }
+        if (a[0] != ""run"" && a[0] != ""play"") { Thread.Sleep(500); return 0; }
         string seen = Environment.GetEnvironmentVariable(""KI_SEEN"");
         Thread.Sleep(300); for (int i = 0; i < 40 && seen != null && !File.Exists(seen); i++) Thread.Sleep(50);
         File.WriteAllText(at + ""window-"" + Process.GetCurrentProcess().Id, """"); Thread.Sleep(1700);
@@ -175,6 +176,22 @@ exit $p.ExitCode
             Is(play(at("Vodka Continued"), "") == null, "Vodka Continued starts");
             how = until("ended|failed");
             Is(how == "preparing playing ended", "its native version is watched too: " + how);
+
+            // EngineHook's own window is the same program as its game, and may stay open.
+            string hooked = pc.Put(@"Games\E h\enginehook.exe", "");
+            File.Copy(exe, hooked, true);
+            pc.Put(@"Games\E h\game\game_scarlett_master.exe", "x");
+            pc.Take(pc.Ask("scan"));
+            lock (news) news.Clear();
+            using (var window = Process.Start(new ProcessStartInfo(hooked) { UseShellExecute = false }))
+            {
+                Thread.Sleep(300);
+                Is(pc.Ask("game") == null && !Target.Playing(hooked), "EngineHook's own window isn't the game");
+                Is(play(at("EngineHook"), "") == null, "EngineHook starts");
+                how = until("ended|failed");
+                Is(how.EndsWith("playing ended") && File.ReadAllText(Path.Combine(pc.At, @"Games\E h\enginehook.args")).StartsWith("play|--|-skipToIIS"), "and its game is watched: " + how);
+                window.WaitForExit();
+            }
         }
     }
 }

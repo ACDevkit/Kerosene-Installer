@@ -207,6 +207,7 @@ namespace KeroseneSetup
                     hook = HookRelease.Latest();
                     // The one Kerosene was released with, when this one is newer. Only for the release in this app: another would have to be downloaded.
                     string tested = source.Tag == Release.Bundled ? HookRelease.VersionOf(source.Payload(on.Family).Data["ViceHook.dll"]) : null;
+                    Files.Require(!hook.TooOld(on), on.Name + " needs ViceHook " + on.NeedsHook + " or newer, and that isn’t out yet. The newest one is " + hook.Tag + ".");
                     return new { state = hook.Check(on).ToString(), here = HookRelease.VersionOf(on.Hook), latest = hook.Tag, tested = HookRelease.Newer(hook.Tag, tested) ? tested : null };
                 case "licences":
                     return Licences();
@@ -426,15 +427,24 @@ namespace KeroseneSetup
             if (t == null)
                 return new { id, uid = b.Key, name = b.Name, folder, root = b.Root, mods = "", version = "", state = "no", why = b.Why, key = "", play = b.How, launcher = b.Program != null,
                              setup = b.Setup != null, series = b.Series, played = played.Of(b), hook = (string)null, items = new object[0], menu = (object)null };
-            string state = "none";
+            string state = "none", why = null, needs = null;
             int c = 0;
             if (t.Installed)
             {
                 c = Release.Valid(t.Version) ? Release.Compare(t.Version, source.Tag) : 0;
                 state = !Release.Valid(t.Version) ? "unknown" : c < 0 || c == 0 && t.Elsewhere ? "update" : c == 0 ? "ready" : "newer";
             }
+            if (t.TooNew(source.Tag) && (state == "none" || Release.Valid(t.Version) && c <= 0))
+            {
+                // It comes with an update of Kerosene, not of this app. held: one that's too old for this emulator is in there,
+                // put in by hand. It can only go.
+                needs = t.Since.Split('-')[0];
+                why = t.Name + " needs Kerosene " + needs + " or newer, and this app has " + source.Tag.Split('-')[0] + ". Check for updates on Home. Once " + needs + " is out, you can " + (state == "none" ? "install" : "update") + " it here. " +
+                      (state == "none" ? "You can start the game already." : "The one that’s in there now may not work.");
+                state = state == "none" ? "no" : "held";
+            }
             // spare: its launcher starts another copy. moved: up to date, but in a folder its newer versions don't look in.
-            return new { id, uid = b.Key, name = b.Name, folder, root = b.Root, mods = t.Mods, version = t.Version ?? "", state, key = t.Strange ? "" : t.Key, spare = t.Spare, moved = state == "update" && c == 0,
+            return new { id, uid = b.Key, name = b.Name, folder, root = b.Root, mods = t.Mods, version = t.Version ?? "", state, why, needs, key = t.Strange ? "" : t.Key, spare = t.Spare, moved = state == "update" && c == 0,
                          play = b.How, launcher = b.Program != null, setup = b.Setup != null, series = b.Series, played = played.Of(b),
                          hook = HookRelease.VersionOf(t.Hook), items = t.Installed ? Mods(t) : new object[0], stopped = t.Installed && !Switches.All(t),
                          menu = !t.Installed ? null : (object)new { update_check = Plan.ReadOption(t, "update_check", true), has_workshop = Switches.HasWorkshop(t), workshop = Switches.Online(t),

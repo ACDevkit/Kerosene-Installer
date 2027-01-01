@@ -19,6 +19,9 @@ namespace KeroseneSetup
         {
             Files.Require(File.Exists(run.File), "This was moved or removed:\n" + run.File + "\n\nSearch for emulators again.");
             var how = new ProcessStartInfo(run.File, run.Args) { WorkingDirectory = run.Folder, UseShellExecute = !run.Script && !run.Asks };
+            if (run.Script)
+                foreach (var pair in run.Env)
+                    how.EnvironmentVariables[pair.Key] = pair.Value;
             if (run.Asks)
             {
                 // A window for its questions. Windows runs a .cmd from here only through its own program.
@@ -65,6 +68,55 @@ namespace KeroseneSetup
         }
     }
 
+    // EngineHook's launcher and its game are one program. Only "enginehook.exe play" is the game.
+    static class Commands
+    {
+        public static bool Both(string program)
+        {
+            return Files.CI.Equals(Path.GetFileName(program), "enginehook.exe");
+        }
+
+        public static bool IsGame(string program, int id)
+        {
+            return !Both(program) || Plays(Line(id));
+        }
+
+        internal static bool Plays(string line)
+        {
+            return Regex.IsMatch(line ?? "", @"enginehook(\.exe)?""?\s+play(\s|$)", RegexOptions.IgnoreCase);
+        }
+
+        // What a program was started with. Null when Windows doesn't say: the files the game holds tell then.
+        static string Line(int id)
+        {
+            IntPtr p = OpenProcess(0x1000, false, id), at = IntPtr.Zero;
+            if (p == IntPtr.Zero)
+                return null;
+            try
+            {
+                int size = 1 << 16, got;
+                at = Marshal.AllocHGlobal(size);
+                if (NtQueryInformationProcess(p, 60, at, size, out got) != 0)
+                    return null;
+                int length = Marshal.ReadInt16(at) & 0xFFFF;
+                IntPtr text = Marshal.ReadIntPtr(at, IntPtr.Size);
+                return length == 0 || text == IntPtr.Zero ? null : Marshal.PtrToStringUni(text, length / 2);
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(at);
+                CloseHandle(p);
+            }
+        }
+
+        [DllImport("kernel32.dll")]
+        static extern IntPtr OpenProcess(int access, bool inherit, int id);
+        [DllImport("kernel32.dll")]
+        static extern bool CloseHandle(IntPtr handle);
+        [DllImport("ntdll.dll")]
+        static extern int NtQueryInformationProcess(IntPtr process, int what, IntPtr into, int size, out int got);
+    }
+
     // One game, from the press of Play until its program is gone. It only ever watches: nothing here ends a program.
     sealed class Session
     {
@@ -78,7 +130,7 @@ namespace KeroseneSetup
                     try
                     {
                         string at = names.Contains(p.ProcessName) ? PathOf(p.Id) : null;
-                        if (at != null && programs.Contains(at, Files.CI) && (found == null || !Shows(found.Item1)))
+                        if (at != null && programs.Contains(at, Files.CI) && Commands.IsGame(at, p.Id) && (found == null || !Shows(found.Item1)))
                             found = Tuple.Create(p.Id, StartOf(p), at);
                     }
                     catch (InvalidOperationException)
@@ -231,7 +283,9 @@ namespace KeroseneSetup
                             helper.WaitForExit();  // until all it said is read
                             string why;
                             lock (says) why = Starter.Why(says.ToString());
-                            Now("failed", why != "" ? why : On.Name + " closed before the game had a window." + (File.Exists(Path.Combine(On.Root, @"logs\play.log")) ? " Its log is logs\\play.log in its folder." : ""));
+                            Now("failed", why != "" ? why : On.Name + " closed before the game had a window." + (File.Exists(Path.Combine(On.Root, @"logs\play.log")) ? " Its log is logs\\play.log in its folder."
+                                                                                       : run.Logs != null && Directory.Exists(run.Logs)            ? " Its log is the newest file in " + run.Logs + "."
+                                                                                                                                                   : ""));
                             return;
                         }
                         if (Stage != "playing" && helper != null && run.Asks && !helper.HasExited && gone.ElapsedMilliseconds > Patience)

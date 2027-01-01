@@ -41,6 +41,7 @@ Kerosene goes into all of these, with their native and their classic engine:
 - LARP and its variants, VODKA, VODKA-RDNA, Vodka Continued, Tequila and Nerr
 - MiniXS, SHADDER, SHADDER Native, Bandaid, Darner and DarlingLucia
 - Coroq, Suspect, Leila, Clancy, Mandy, VCRR, Kestrel Next and ReVIve
+- EngineHook and CNF 2.0
 - the VIctory family: VIctory, Foxhound, Ocean Drive, VIctory - Bogdy
 
 Most other forks of LARP, VODKA and VIctory can have it too. The review says when Kerosene hasn't been tried with one, and the message at the start of the game names the menu's key. An emulator that Kerosene can't go into can still be started from the app.
@@ -65,6 +66,10 @@ Some launchers load Kerosene only when their own settings say so. The app change
 - **A Kerosene beside the launcher** of Clancy, Mandy, VCRR, Kestrel Next or ReVIve runs before the one in AppData, so the app looks after that one and updates both. The same goes for one in Leila's `engines` folder.
 - **Suspect and Clancy** use **F6** with their native engine and **F4** with the other. The app shows the key of the one you've chosen there.
 - **Coroq, Suspect, Leila, Clancy, Mandy, VCRR, Kestrel Next and ReVIve** need Kerosene 0.15.5 or newer.
+- **EngineHook and CNF 2.0** need Kerosene 0.15.7 or newer. Until the app has that one, it says so, and Play works already.
+- **EngineHook** keeps all mods off after a game that crashed or was force-closed, Kerosene too. Turn them on again on its Mods page.
+- **Kestrel Next** 0.40 and newer start a native version that keeps all mods off. For Kerosene, start the game with `start-kestrel-classic.cmd` in its folder. That version has saves of its own.
+- **Coroq's portable mode:** with a folder called `portable` beside `Coroq.exe`, both paths in the table are in there.
 
 ### With the Americas Launcher
 

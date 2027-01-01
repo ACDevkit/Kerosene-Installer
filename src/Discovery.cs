@@ -18,6 +18,9 @@ namespace KeroseneSetup
         public string Since;
         public string[] Programs;
 
+        // And the first ViceHook that does, when that can come without a new Kerosene.
+        public string NeedsHook;
+
         // The launcher's own file that switches Kerosene on.
         public string Switch;
 
@@ -25,6 +28,12 @@ namespace KeroseneSetup
         // Moved means nothing loads it any more, so the copy there goes.
         public string From;
         public bool Moved;
+
+        // One of Also that gets a Kerosene as well, because this emulator's older versions only look there.
+        public string Twin;
+
+        // The folder a launcher keeps its data in, when it isn't the one with its mods.
+        public string Data;
 
         // The other mods folders it can load a Kerosene from, each with what Kerosene's own installer calls it ("" for
         // nothing), and every darner-settings.txt Darner may read.
@@ -45,6 +54,9 @@ namespace KeroseneSetup
                 p.Dispose();
             return all.Length > 0;
         };
+
+        // Whether the game of a launcher runs that is the same program as its game.
+        internal static Func<string, bool> Playing = program => Session.Find(new[] { program }) != null;
 
         // The Americas Launcher's part, for a copy it manages: First is a mods folder it has the emulator load before
         // the copy's own, and Spare means the launcher starts another copy of the same emulator.
@@ -144,7 +156,7 @@ namespace KeroseneSetup
         public void Refresh()
         {
             Version = VersionIn(Mods);
-            if (Version == null && Name != "Darner")
+            if (Version == null && Name != "Darner" && From == null)
                 return;
             foreach (string mods in Also.Keys)
             {
@@ -190,6 +202,8 @@ namespace KeroseneSetup
             foreach (string name in processes)
                 if (Running(name))
                     throw new IOException("Close " + name + " and try again. The app won't stop it for you.");
+            if (Name == Discovery.Hooked && Playing(Exe))
+                throw new IOException("Close the game on EngineHook and try again. Its own window can stay open.");
             foreach (string path in new[] { Asi, Hook, Loader })
                 if (path != null && File.Exists(path))
                 {
@@ -216,6 +230,8 @@ namespace KeroseneSetup
     {
         // What VIctory - Bogdy is called here. Unlike the other VIctory builds it loads the mods beside its program.
         public const string Bogdy = "VIctory - Bogdy";
+        public const string Hooked = "EngineHook";
+        public const string Cnf2 = "CNF 2.0";
         readonly string local;
         internal string Roaming = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
         // The tests have their own, and folders of their own to look in instead of this PC's.
@@ -266,8 +282,8 @@ namespace KeroseneSetup
         internal static bool Shared(string mods)
         {
             string root = Path.GetDirectoryName(mods);
-            return new[] { "vodka*.exe", "tequila.exe", "victory-amd.exe", "larp*.exe", "bandaid*.exe" }.Any(n => MatchExe(root, n) != null) ||
-                   MatchExe(Path.Combine(root, "bin"), "larp*.exe") != null;
+            return new[] { "vodka*.exe", "tequila.exe", "victory-amd.exe", "larp*.exe", "bandaid*.exe", "enginehook.exe", "cnf.exe" }.Any(n => MatchExe(root, n) != null) ||
+                   MatchExe(Path.Combine(root, "bin"), "larp*.exe") != null || File.Exists(Path.Combine(root, @"bin\cnf.exe"));
         }
 
         // Darner loads mods from %LOCALAPPDATA%\darner\mods, wherever darner.exe is and whatever home is picked. Before
@@ -418,14 +434,66 @@ namespace KeroseneSetup
         static readonly string[] Others = {
             "darner.exe", "foxhound.exe", "OceanDrive.exe", "vodka.exe", "vodka-launcher.exe", "vodka-continued.exe",
             "tequila.exe", "larp.exe", "larp-launcher.exe", "MiniXS.exe", "bandaid.exe", "Shadder.exe", "Nerr.exe",
-            "Nerr Launcher.exe"
+            "Nerr Launcher.exe", "enginehook.exe", "cnf.exe"
         };
 
         // The launchers that don't load mods from a folder beside their program, and those whose files look like another's.
         Target Particular(string root, string named)
         {
             bool other = named != null && (Others.Contains(named, Files.CI) || Homes.Any(h => h.Program.IsMatch(named)));
-            return (other ? null : LuciaIn(root)) ?? Nerr7(root) ?? Homely(root, named);
+            return (other ? null : LuciaIn(root)) ?? Nerr7(root) ?? EngineHook(root, named) ?? Cnf(root, named) ?? Homely(root, named);
+        }
+
+        // EngineHook is one program: its launcher, and the game when it's started with "play". It loads what's in mods beside it
+        // by itself. The mods folder in its data is for changed game files, and nothing starts from there.
+        Target EngineHook(string root, string named)
+        {
+            const string program = "enginehook.exe";
+            Func<string, bool> has = d => d != null && d.Length > 3 && File.Exists(Path.Combine(d, program));
+            string at = root, name = Path.GetFileName(root);
+            if (!has(at) && (Files.CI.Equals(name, "mods") || Files.CI.Equals(name, "data")))
+            {
+                at = Path.GetDirectoryName(root);
+                if (!has(at) && Files.CI.Equals(name, "mods") && Files.CI.Equals(Path.GetFileName(at), "data"))
+                    at = Path.GetDirectoryName(at);
+            }
+            if (!has(at) || !Files.CI.Equals(named, program) && OtherIn(at, program))
+                return null;
+            string data = Setting("ENGINEHOOK_HOME") ?? Builds.Value(Path.Combine(at, "enginehook.toml"), "data_dir") ?? "data";
+            return new Target(Hooked, at, Path.Combine(at, program), null, "F4", "larp") {
+                Since = Release.NewestLaunchers, NeedsHook = Release.NewestHook, Arg = at, Programs = new string[0], Data = Path.Combine(at, data)
+            };
+        }
+
+        // CNF 2.0 is cnf.exe in bin, with launch.cmd above it. It loads no mods itself, but it does load xinput1_4.dll, so it gets
+        // ViceHook's loader as LARP does. An older launcher had a bin\cnf.exe too, beside series-x.cmd, and isn't this one.
+        static Target Cnf(string root, string named)
+        {
+            const string program = "cnf.exe";
+            bool picked = Files.CI.Equals(named, program);
+            if (!picked && Files.CI.Equals(Path.GetFileName(root), "mods"))
+                root = Path.GetDirectoryName(root);
+            if (root == null || root.Length <= 3)
+                return null;
+            string bin = File.Exists(Path.Combine(root, program)) ? root : Path.Combine(root, "bin");
+            bool flat = !Files.CI.Equals(Path.GetFileName(bin), "bin");
+            string whole = flat ? bin : Path.GetDirectoryName(bin);
+            if (whole == null || whole.Length <= 3 || !File.Exists(Path.Combine(bin, program)) || File.Exists(Path.Combine(whole, "series-x.cmd")) ||
+                !picked && (OtherIn(whole, program) || OtherIn(bin, program)))
+                return null;
+            // The loader looks in the mods folder above the program's first, then beside it.
+            string above = Path.Combine(Path.GetDirectoryName(bin), "mods"), beside = Path.Combine(bin, "mods"), hook = "ViceHook.dll";
+            bool up = flat ? above.Length > 7 && File.Exists(Path.Combine(above, hook))
+                           : File.Exists(Path.Combine(above, hook)) || !File.Exists(Path.Combine(beside, hook)) && (Directory.Exists(above) || !Directory.Exists(beside));
+            return new Target(Cnf2, whole, Path.Combine(bin, program), flat ? "xinput1_4.dll" : @"bin\xinput1_4.dll", "F7", "larp", up ? above : beside) {
+                Since = Release.NewestLaunchers, NeedsHook = Release.NewestHook
+            };
+        }
+
+        string Setting(string name)
+        {
+            string value = (Env(name) ?? "").Trim().Trim('"');
+            return value == "" ? null : value;
         }
 
         static string MatchExe(string root, string name)
@@ -516,6 +584,7 @@ namespace KeroseneSetup
             if (!Directory.Exists(root) || root.Length <= 3)
                 return null;
             Files.NoLinks(root);
+            Files.Require(!OtherRevive(root, named), "This ReVIve is another launcher with the same name, by Jrjy3. Kerosene doesn’t support it yet.");
             var particular = Particular(root, named);
             if (particular != null)
                 return particular;
@@ -763,6 +832,8 @@ namespace KeroseneSetup
                          Path.Combine(local, "VIctoryBogdy"),
                          Path.Combine(local, "vodka-continued"),
                          Path.Combine(local, "tequila"),
+                         Path.Combine(local, "tequila-n"),
+                         Path.Combine(local, "cnf"),
                      })
                 add(folder, null, false);
             object more;
@@ -785,7 +856,8 @@ namespace KeroseneSetup
                     foreach (string program in new[] { LuciaProgram, "Nerr.exe", "Shadder.exe", "vodka-continued.exe",
                                                        "tequila.exe", "victory-amd.exe", "darner.exe", "coroq-desktop.exe",
                                                        "Suspect-Launcher.exe", "leila.exe", "Clancy Launcher.exe", "mandy-launcher.exe",
-                                                       "vcrr-launcher.exe", "start-kestrel-next.cmd", "revive.exe" })
+                                                       "vcrr-launcher.exe", "start-kestrel-next.cmd", "revive.exe", "enginehook.exe",
+                                                       @"bin\cnf.exe" })
                         if (File.Exists(Path.Combine(child, program)))
                             add(Path.Combine(child, program));
                     if (MoreBetter(child) != null)
@@ -832,7 +904,7 @@ namespace KeroseneSetup
             };
             foreach (string name in new[] { "VODKA", "vodka-rdna", "larp", "victory", "darner", "MiniXS",
                                          "larp-more-better", "gimzzylarp", "VIctoryBogdy",
-                                         "vodka-continued", "tequila" })
+                                         "vodka-continued", "tequila", "tequila-n", "cnf" })
                 add(Path.Combine(local, name));
             try
             {
@@ -949,7 +1021,7 @@ namespace KeroseneSetup
                             .Where(
                                 s => Regex.IsMatch(
                                     Path.GetFileName(s),
-                                    "larp|vodka|nerr|shadder|bandaid|gimzzy|MiniXS|victory|darner|foxhound|ocean.?drive|tequila|coroq|suspect|leila|clancy|mandy|vcrr|kestrel|revive",
+                                    "larp|vodka|nerr|shadder|bandaid|gimzzy|MiniXS|victory|darner|foxhound|ocean.?drive|tequila|coroq|suspect|leila|clancy|mandy|vcrr|kestrel|revive|enginehook|cnf",
                                     RegexOptions.IgnoreCase))
                             .Take(64))
                         add(child);

@@ -748,7 +748,7 @@ namespace KeroseneSetup
             };
             try
             {
-                var t = d.Identify(FileAt(@"hooked\bin\larp-hook-fixture.exe"));
+                Target u_, t = d.Identify(FileAt(@"hooked\bin\larp-hook-fixture.exe"));
                 Is(HookRelease.Latest().Check(t) == HookState.Missing, "a missing ViceHook is noticed");
                 Apply(new Plan(d.Home, release, Mode.Install, new[] { t }, none, true));
                 string asi = Files.Digest(t.Asi), settings = Files.Text(t.Settings);
@@ -769,6 +769,14 @@ namespace KeroseneSetup
                 Is(Files.Digest(t.Hook) == Files.Hash(newer) && Files.Digest(t.Loader) == Files.Hash(loader), "repair never downgrades ViceHook");
                 Apply(new Plan(d.Home, release, Mode.Remove, new[] { t }, none, null));
                 Is(!File.Exists(t.Hook) && !File.Exists(t.Loader) && !File.Exists(t.Asi), "uninstall removes the updated ViceHook");
+
+                // An emulator that only a newer ViceHook knows.
+                u_ = d.Identify(FileAt(@"hooked3\enginehook.exe"));
+                FileAt(@"hooked3\mods\Kerosene.asi");
+                Is(!HookRelease.Latest().TooOld(u_), "a ViceHook that knows EngineHook can go in");
+                u_.NeedsHook = "0.934.5";
+                Is(HookRelease.Latest().TooOld(u_), "one that doesn't know it yet is too old");
+                Block(() => Plan.UpdateHook(d.Home, u_, HookRelease.Latest()), "and isn't put in");
 
                 // Files that aren't the installer's, or aren't ViceHook's.
                 var u = d.Identify(FileAt(@"hooked2\bin\larp-hook-two.exe"));

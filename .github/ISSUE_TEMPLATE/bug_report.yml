@@ -7,7 +7,7 @@ body:
     attributes:
       label: App version and emulator
       description: The version is in Settings, under Help and about.
-      placeholder: e.g., 2.0.1, updating Kerosene on VODKA
+      placeholder: e.g., 2.0.2, updating Kerosene on VODKA
     validations:
       required: true
   - type: textarea

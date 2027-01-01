@@ -104,6 +104,12 @@ namespace KeroseneSetup
             return a != null && b != null && new Version(a) > new Version(b);
         }
 
+        // Whether this one doesn't work on that emulator yet, and the next one will.
+        public bool TooOld(Target t)
+        {
+            return Newer(t.NeedsHook, Tag);
+        }
+
         public HookState Check(Target t)
         {
             if (!System.IO.File.Exists(t.Hook))

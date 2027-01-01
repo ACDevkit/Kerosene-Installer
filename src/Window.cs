@@ -29,7 +29,7 @@ namespace KeroseneSetup
     {
         // The app's version, and the only place it's written: the file's details, the page and the release use it. Release.ps1
         // and the signing side read it from this file.
-        public const string SetupVersion = "2.0.1";
+        public const string SetupVersion = "2.0.2";
         internal const string AppName = "Kerosene Installer", AppAbout = "Install and update Kerosene, add mods and play";
 
         // Since Windows started this program, for the page and for measuring.

@@ -18,6 +18,7 @@ namespace KeroseneSetup
             public Regex Program;                           // its programs' names, as they're downloaded
             public string[] Runs;                           // and the ones that have to be closed
             public bool Beside;                             // it loads mods beside its program, and one folder up, before those
+            public string Older;                            // what its folder was called before, which its older versions still use
         }
 
         static Homed One(string name, string word, string folder, string key, string family, string program, bool beside, params string[] runs)
@@ -34,15 +35,34 @@ namespace KeroseneSetup
             One("Leila", "leila", "Leila", "F3", "larp", @"leila.*\.exe$", false, "leila"),
             One("clancy-larp", "clancy", "clancy", "F4", "larp", @"^clancy.*\.exe$", true, "clancy", "clancy-game", "clancy-native"),
             One("Mandy", "mandy", "leonida", "F2", "larp", @"^(mandy.*|leonida(?!_).*)\.exe$", true, "leonida", "leonida-native", "leonida-native-game"),
-            One("vcrr", "vcrr", "vcrr", "F4", "larp", @"^vcrr.*\.exe$", true, "vcrr"),
-            One("Kestrel Next", "kestrel", "kestrel-next", "F4", "larp", @"^(kestrel.*\.exe|start-kestrel-next\.cmd)$", true, "kestrel-next"),
-            One("ReVIve", "revive", "VictoryX", "F4", "larp", @"^revive.*\.exe$", true, "revive-runtime")
+            One("vcrr", "vcrr", "vcrr", "F4", "larp", @"^vcrr.*\.exe$", true, "vcrr", "vcrr-game"),
+            One("Kestrel Next", "kestrel", "kestrel-next", "F4", "larp", @"^(kestrel.*\.exe|start-kestrel-(next|classic)\.cmd)$", true, "kestrel-next", "Kestrel-Native"),
+            Since31(One("ReVIve", "revive", "ReVIve", "F4", "larp", @"^revive(?!-launcher\.exe).*\.exe$", true, "revive-runtime"))
         };
 
-        // Another emulator's program in this folder as well: that one is meant (a folder full of downloads, say).
-        static bool OtherIn(string folder)
+        // ReVIve changed its folder on 2026-12-31.
+        static Homed Since31(Homed h)
         {
-            return Others.Concat(new[] { "victory.exe", "victory-amd.exe", LuciaProgram, @"bin\larp.exe" }).Any(n => File.Exists(Path.Combine(folder, n)));
+            h.Older = "VictoryX";
+            return h;
+        }
+
+        // Jrjy3's launcher is called ReVIve as well. Its zip has ReVIve-Launcher.exe, and victory.exe in target\release. It reads
+        // other folders than VictoryX-dev's, so Kerosene would do nothing there.
+        static bool OtherRevive(string root, string named)
+        {
+            bool built = IsRelease(root);
+            string at = built ? Path.GetDirectoryName(Path.GetDirectoryName(root)) : root;
+            if (at == null || !File.Exists(Path.Combine(at, "ReVIve-Launcher.exe")) || File.Exists(Path.Combine(at, "revive-runtime.exe")))
+                return false;
+            return named == null ? built || !OtherIn(at) : named.StartsWith("revive", StringComparison.OrdinalIgnoreCase) || built && Files.CI.Equals(named, "victory.exe");
+        }
+
+        // Another emulator's program in this folder as well: that one is meant (a folder full of downloads, say).
+        static bool OtherIn(string folder, string but = null)
+        {
+            return Others.Concat(new[] { "victory.exe", "victory-amd.exe", LuciaProgram, @"bin\larp.exe", @"bin\cnf.exe" })
+                .Any(n => !Files.CI.Equals(Path.GetFileName(n), but) && File.Exists(Path.Combine(folder, n)));
         }
 
         static readonly Regex AnyHome = new Regex("coroq|suspect|leila|clancy|mandy|leonida|vcrr|kestrel|revive", RegexOptions.IgnoreCase);
@@ -72,6 +92,26 @@ namespace KeroseneSetup
             if (!Directory.Exists(before) || Directory.Exists(now) && (used(now) && File.Exists(Path.Combine(now, @"launcher\home.lock")) || !used(before)))
                 return now;
             return before;
+        }
+
+        // Coroq with a folder "portable" beside Coroq.exe keeps everything in there, from 1.6.0 on. Not in Program Files, and not
+        // when Windows says so. at is the folder with its programs, or native in that.
+        string Portable(string at)
+        {
+            if (at != null && Files.CI.Equals(Path.GetFileName(at), "native"))
+                at = Path.GetDirectoryName(at);
+            string inside = at == null ? null : Path.Combine(at, "portable");
+            if (at == null || at.Length <= 3 || Setting("COROQ_PORTABLE") == "0" || !File.Exists(Path.Combine(at, "Coroq.exe")) || !Directory.Exists(inside) ||
+                Regex.IsMatch(at, @"^[A-Za-z]:\\Program Files", RegexOptions.IgnoreCase))
+                return null;
+            return Directory.EnumerateFileSystemEntries(inside).Any() && !new[] { "Roaming", "Local" }.Any(n => Directory.Exists(Path.Combine(inside, n))) ? null : at;
+        }
+
+        // The settings of the Coroq in this folder.
+        internal string CoroqSettings(string at)
+        {
+            string own = Portable(at);
+            return Path.Combine(own == null ? Coroq(true) : Path.Combine(own, @"portable\Roaming\Coroq"), "settings");
         }
 
         // Coroq's two folders, which a setting of Windows can move.
@@ -132,7 +172,13 @@ namespace KeroseneSetup
         // runs, so that's the one to look after. Any others there are updated along with it.
         Target Homely(Homed h, string at)
         {
-            string home = HomeOf(h), own = Path.Combine(home, h.Word == "coroq" ? "kerosene" : "mods"), mods = own, word = h.Word, from = null;
+            string home = HomeOf(h), word = h.Word, from = null, portable = h.Word == "coroq" ? Portable(at) : null;
+            if (portable != null)
+            {
+                home = Path.Combine(portable, @"portable\Local\Coroq");
+                word = portable;
+            }
+            string own = Path.Combine(home, h.Word == "coroq" ? "kerosene" : "mods"), mods = own;
             var programs = new List<string>();
             var before = new List<string>();
             if (at != null && h.Beside)
@@ -152,7 +198,7 @@ namespace KeroseneSetup
                                         .OrderByDescending(Directory.GetLastWriteTimeUtc).Select(d => Path.Combine(d, "mods")));
             }
             before = before.Distinct(Files.CI).Where(m => !Files.CI.Equals(m, own) && File.Exists(Path.Combine(m, "Kerosene.asi"))).ToList();
-            string settings = Path.Combine(Coroq(true), "settings");
+            string settings = h.Word == "coroq" ? CoroqSettings(at) : null;
             if (h.Word == "coroq")
             {
                 // A ViceHook of the player's own that Coroq starts already: Kerosene goes beside that one.
@@ -162,6 +208,16 @@ namespace KeroseneSetup
                 // And the place of an older try, whose settings come along.
                 from = hooks.Where(p => Regex.IsMatch(p, @"[\\/]ViceHookCoroq\.dll$", RegexOptions.IgnoreCase) && Path.IsPathRooted(p))
                            .Select(p => Path.GetDirectoryName(Files.Full(p))).FirstOrDefault(d => !Files.CI.Equals(d, mods) && Directory.Exists(Path.Combine(d, "Kerosene")));
+            }
+            // vcrr's native version, from 0.7 on, only reads mods in vcrr's own folder. The other one reads that too.
+            else if (h.Word == "vcrr" && programs.Count > 0 && (File.Exists(Path.Combine(programs[0], "vcrr-launcher.exe")) || File.Exists(Path.Combine(programs[0], @"bin\vcrr.exe"))) &&
+                     !OtherIn(programs[0]))
+            {
+                word = programs[0];
+                mods = Path.Combine(word, "mods");
+                from = own;
+                before.RemoveAll(m => Files.CI.Equals(m, mods));
+                before.Add(own);
             }
             // The one Leila's running engine has of its own goes with that engine, so it's never the place for it.
             else if (before.Count > 0 && (h.Beside || Files.CI.Equals(Path.GetFileName(Path.GetDirectoryName(before[0])), "engines")))
@@ -176,6 +232,14 @@ namespace KeroseneSetup
             };
             foreach (string more in before)
                 t.Also[more] = Files.CI.Equals(more, own) ? h.Word : h.Beside ? "" : more;
+            if (h.Older != null)
+            {
+                string old = Path.Combine(local, h.Older), was = Path.Combine(old, "mods");
+                t.Also[was] = "";
+                t.From = Files.CI.Equals(mods, own) ? was : null;
+                // No sign of a newer version: this one may still be from before.
+                t.Twin = Directory.Exists(old) && !new[] { "launcher.toml", "state.json" }.Any(n => File.Exists(Path.Combine(home, n))) ? was : null;
+            }
             t.Refresh();
             return t;
         }
@@ -186,12 +250,12 @@ namespace KeroseneSetup
             if (named != null)
                 foreach (var h in Homes)
                     if (h.Program.IsMatch(named))
-                        return Homely(h, h.Beside ? root : null);
+                        return Homely(h, h.Beside || h.Word == "coroq" ? root : null);
             foreach (var h in Homes)
             {
                 // Its folder may be on a drive that isn't there. That's said when it's this one that's meant.
                 string moved = PlaceOf(h);
-                if (new[] { Path.Combine(local, h.Folder), moved }.Any(d => d != null && root.StartsWith(d, StringComparison.OrdinalIgnoreCase) &&
+                if (new[] { Path.Combine(local, h.Folder), moved, h.Older == null ? null : Path.Combine(local, h.Older) }.Any(d => d != null && root.StartsWith(d, StringComparison.OrdinalIgnoreCase) &&
                         new[] { "", @"\mods", h.Word == "coroq" ? @"\kerosene" : "" }.Contains(root.Substring(d.Length), Files.CI)))
                     return Homely(h, null);
             }
@@ -205,7 +269,7 @@ namespace KeroseneSetup
                     continue;
                 foreach (var h in Homes)
                     if (here.Concat(h.Beside ? bin : h.Word == "coroq" ? native : new string[0]).Any(n => h.Program.IsMatch(n)))
-                        return Homely(h, h.Beside ? at : null);
+                        return Homely(h, h.Beside || h.Word == "coroq" ? at : null);
             }
             return null;
         }
@@ -223,6 +287,8 @@ namespace KeroseneSetup
                     if (t.Installed || (h.Word == "coroq"   ? File.Exists(t.Switch)
                                         : h.Word == "suspect" ? has("launcher") || has("versions") || has("data") || has("native")
                                         : h.Word == "leila"   ? has("engines") || File.Exists(Path.Combine(Roaming, @"Leila\config.json"))
+                                        // Jrjy3's ReVIve has a folder of that name too, without these.
+                                        : h.Older != null     ? new[] { "launcher.toml", "state.json" }.Any(n => File.Exists(Path.Combine(home, n))) || has("mods") || Directory.Exists(Path.Combine(local, h.Older))
                                                               : Directory.Exists(home)))
                         add(t);
                 }

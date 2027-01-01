@@ -57,6 +57,7 @@ namespace KeroseneSetup
         {
             Files.NoLinks(t.Mods);
             t.CheckClosed();
+            Files.Require(!hook.TooOld(t), t.Name + " needs ViceHook " + t.NeedsHook + " or newer. The newest one out is " + hook.Tag + ", so nothing was changed.");
             var batch = new Batch(home);
             string receipt = Files.Under(home, @"Receipts\" + Id(t.Mods) + ".txt"), had = Files.Text(receipt), own = had;
             Action<string, string, byte[]> put = (key, path, bytes) =>
@@ -220,8 +221,12 @@ namespace KeroseneSetup
                 TakeTequila(t);
             if (t.Name == "Coroq")
                 PrepareCoroq(t);
-            else if (t.Arg != null)
+            else if (t.Arg != null || Regex.IsMatch(t.Name, "^(vodka|Tequila)", RegexOptions.IgnoreCase))
                 TakeSwitchedOff(t);
+            if (t.Name == Discovery.Hooked)
+                PrepareHooked(t, package, existing);
+            if (t.Name == "Kestrel Next")
+                Batch.Notes.Add("Kestrel Next 0.40 and newer start their Native version, which keeps all mods off, Kerosene too. For Kerosene, start the game with start-kestrel-classic.cmd in its folder. That version has saves of its own.");
             if (t.Name == "Tequila" && File.Exists(Path.Combine(t.Mods, "all-off.txt")))
                 Batch.Notes.Add("One more step: mods are switched off in Tequila. Switch them on in its launcher's Mods page.");
             if (t.Strange)
@@ -250,7 +255,8 @@ namespace KeroseneSetup
                          : t.Name == "VIctory / foxhound / Ocean Drive" ? "victory"
                          : t.Name == "SHADDER" ? Path.GetDirectoryName(t.Root)
                                                : t.Root;
-            records.Add(t.Name + "|" +
+            // "CNF" is what Kerosene's own installer writes down for CNF 2.0.
+            records.Add((t.Name == Discovery.Cnf2 ? "CNF" : t.Name) + "|" +
                         // Leila's own copy goes by its folder, which Kerosene's installer takes for one of VIctory's kind.
                         (t.Name == "Leila" && t.Arg == t.Mods ? "vd"
                          : t.Name == "MiniXS" || t.Name == "DarlingLucia" || t.Arg != null ? "any"

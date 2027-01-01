@@ -154,6 +154,22 @@ namespace KeroseneSetup
                     pc.Bridge.Answer("savedrop", new Dictionary<string, object> { { "slot", slot }, { "id", p["id"] } }, "");
             Is(Directory.GetFileSystemEntries(store).Length == 0, "every point of the app's can be deleted, long names too");
             Is(All(Path.Combine(pc.At, hooks)) == theirs && All(Path.Combine(pc.At, data + "storage")) == storage, "ViceHook's copies and the folder beside the saves were never changed");
+
+            // EngineHook keeps its saves in its own folder. CNF 2.0 has another kind, which the app leaves alone.
+            pc = new Pc("points-hooked", "h\\enginehook.exe", "n\\bin\\cnf.exe");
+            string inside = Path.Combine(pc.At, @"Games\h\data\saves\7952987A\saves");
+            pc.Put(@"Games\h\data\saves\7952987A\saves\" + User + @"SARC0000~aa\v1\0", "first");
+            pc.Put(@"la\cnf\GameSave\1\0", "x");
+            one = Slot(pc);
+            Is((string)one["name"] == "EngineHook" && (bool)one["there"], "EngineHook's saves are shown, and CNF 2.0's aren't");
+            string key = "{\"slot\":\"" + one["key"] + "\",\"id\":\"", first = All(inside);
+            string kept = (string)pc.Ask("savecopy", key + "\"}")["made"];
+            pc.Put(@"Games\h\data\saves\7952987A\saves\" + User + @"SARC0000~aa\v2\0", "second");
+            runs = "enginehook";
+            Is((pc.Refused("restore", key + "k-" + kept + "\"}") ?? "").Contains("enginehook is running"), "EngineHook's game has to be closed first");
+            runs = null;
+            pc.Ask("restore", key + "k-" + kept + "\"}");
+            Is(All(inside) == first, "EngineHook's saves go back to a backup");
         }
 
         static object Listed(Pc pc)

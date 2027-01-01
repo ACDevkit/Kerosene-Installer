@@ -16,6 +16,7 @@ namespace KeroseneSetup
         public bool Script;   // a start file that shows nothing: it runs hidden, and what it says is kept for when it fails
         public bool Asks;     // it has a window of its own for questions, and is done when that closes
         public string Log;    // where it says why it failed, when it shows nothing itself
+        public string Logs;   // or the folder with a log of each start
         public Dictionary<string, string> Env = new Dictionary<string, string>();
     }
 
@@ -30,6 +31,7 @@ namespace KeroseneSetup
         public Target On;           // where Kerosene goes. Null when Kerosene doesn't support the build
         public string Why;          // or when it does, but its mods folder can't be used
         public bool Series;         // Series X or S is chosen when it's started
+        public string Saves;        // the folder with its progress, when it has a place of its own for that
         public bool Weak;           // only a part of a build, which counts when nothing better of the same name is found
         public Func<bool, Run> Play;                            // null: only its own launcher can start the game
         public Func<IEnumerable<string>> Games = () => new string[0];  // the programs that are the game itself
@@ -38,7 +40,7 @@ namespace KeroseneSetup
         // Its launcher and the game can be one program. Then the program running doesn't mean the game is.
         public bool Tells
         {
-            get { return Program == null || !Games().Contains(Program, Files.CI); }
+            get { return Program == null || Commands.Both(Program) || !Games().Contains(Program, Files.CI); }
         }
 
         public string How
@@ -72,15 +74,15 @@ namespace KeroseneSetup
             "vodka-continued-launcher.exe", "vodka-launcher.exe", "tequila-launcher.exe", "kovak-launcher.exe", "larp-launcher.exe", "funk-launcher.exe",
             "larp-rtx-launcher.exe", "vcrr-launcher.exe", "COPYRIGHT-GIMZZY.txt", "Nerr.exe", "Nerr Launcher.exe", "Bandaid.exe", "Clancy Launcher.exe",
             "Shadder.exe", "minivi-launcher.exe", "MiniXS Launcher.exe", "Suspect-Launcher.exe", "VIctory-Suspect-Launcher.exe", "jaxe.ps1",
-            "coroq-desktop.exe", "kelvaroq-desktop.exe", "launcher-edition.txt", "VIvidia-Launcher.exe", "Foxhound.exe", "OceanDrive.exe",
+            "coroq-desktop.exe", "kelvaroq-desktop.exe", "launcher-edition.txt", "VIvidia-Launcher.exe", "Foxhound.exe", "OceanDrive.exe", "OceanDrive-AMD.exe",
             "VIctory-Bogdy-Launcher.exe", "revive.exe", "start-kestrel-next.cmd", "Play-VIctory.cmd", "JustCity.exe", "DarlingLucia Launcher.exe",
             "mandy-launcher.exe", "VesperLauncher.exe", "OldWolf.exe", "ReVictory-RDNA3.exe", "Thanos Larp.cmd", "GameSetup.exe",
             "LarpSandwich.exe", "beer-launcher.exe", "Anachronic.exe", "LimberDev-launcher.exe", "HyperportLauncher.exe", "RAZDA4A XEN.bat", "Warm-Shaders.cmd",
-            "Play-V7.cmd", "Play-Longroad.cmd", "Play-4GB-VRAM.cmd", "whiplash.ini", "Whiplash-Launcher.exe"
+            "Play-V7.cmd", "Play-Longroad.cmd", "Play-4GB-VRAM.cmd", "whiplash.ini", "Whiplash-Launcher.exe", "enginehook.exe"
         };
         static readonly HashSet<string> Known = new HashSet<string>(Launchers.Concat(new[] {
             "larp.exe", "larp-znver5.exe", "Yotikz.exe", "MiniXS.exe", "victory.exe", "victory-amd.exe", "Mandy.exe", "XSEmuLauncher.exe",
-            "vodka.exe", "vodka-continued.exe", "tequila.exe",
+            "vodka.exe", "vodka-continued.exe", "tequila.exe", "cnf.exe",
             "sixmoon.exe", "shadermaker.exe", "leonida_launcher.py" }), Files.CI);
 
         public static bool Marks(string file)
@@ -181,7 +183,8 @@ namespace KeroseneSetup
                 named("Vodka Continued", new[] { "vodka-continued.exe" });
                 // Its native version, the default since 1.1.4, runs the game from a folder it makes in its cache.
                 b.Games = () => new[] { here("vodka-continued.exe"), here(@"native\vodka-native.exe") }.Concat(
-                    Folders(Path.Combine(roaming, @"app.skuza.vodka\cache\native")).Select(d => Path.Combine(d, "larp.exe")));
+                    new[] { Vodka(root, "app.skuza.vodka", "cacheDir"), Path.Combine(roaming, @"app.skuza.vodka\cache"), here("cache") }.Where(d => !String.IsNullOrWhiteSpace(d)).Distinct(Files.CI)
+                        .SelectMany(d => Folders(Path.Combine(d, "native"))).Select(d => Path.Combine(d, "larp.exe")));
                 b.On = Safe(here("vodka-continued.exe"));
                 b.Play = small => Vodka(b, "app.skuza.vodka", here("vodka-continued.exe"), with("--play")(small));
                 return b;
@@ -233,7 +236,7 @@ namespace KeroseneSetup
                 b.Play = with("--play");
                 return b;
             case "vcrr-launcher.exe":
-                named("VCRR", new[] { @"bin\vcrr.exe" });
+                named("VCRR", new[] { @"bin\vcrr.exe", @"bin\vcrr-game.exe" });
                 kerosene();
                 b.Title = () => Value(here("options.ini"), "game_dir");
                 if (Has(here(@"bin\launch.ps1"), "[switch]$SeriesS"))
@@ -246,13 +249,16 @@ namespace KeroseneSetup
                 if (!has(@"bin\larp.exe"))
                     return null;
                 named("GIMZZY", new[] { @"bin\larp.exe" });
-                b.Program = new[] { "GimzzyLarp.exe", "play.cmd" }.Select(here).FirstOrDefault(File.Exists);
+                b.Program = new[] { "GimzzyLarp.exe", "Gimzzy Launcher.exe", "play.cmd" }.Select(here).FirstOrDefault(File.Exists);
                 b.Setup = There(here("configure.cmd"));
                 b.On = Safe(root);
                 b.Title = () => First(here("game-dir.txt"));
                 // Its menu, with the choices made last time. GimzzyLarp.exe --play would write over those.
                 if (Has(here(@"bin\menu.ps1"), "[switch]$Quick"))
                     b.Play = small => Ready(b, Shell(here(@"bin\menu.ps1"), root, " -Quick", true));
+                // Version 6 has no menu there. Its launcher starts the game with the choices made last time, or opens when it can't.
+                else if (has("Gimzzy Launcher.exe"))
+                    b.Play = small => new Run { File = here("Gimzzy Launcher.exe"), Args = "--quick", Folder = root };
                 return b;
             case "nerr.exe":
             case "nerr launcher.exe":
@@ -411,10 +417,10 @@ namespace KeroseneSetup
                 if (own == "Coroq")
                     kerosene();
                 b.Program = has(own + ".exe") ? here(own + ".exe") : file;
-                b.Title = () => Folder(Library(own));
+                b.Title = () => Folder(Library(own, root));
                 b.Play = small =>
                 {
-                    string game = Library(own);
+                    string game = Library(own, root);
                     Files.Require(game != null, own + " doesn’t have your game yet. Open its launcher once and add it.");
                     return new Run { File = file, Args = "--play \"" + game + "\"", Folder = root };
                 };
@@ -429,15 +435,51 @@ namespace KeroseneSetup
                     b.Play = small => new Run { File = b.Program, Args = "-Start", Folder = root };
                 return b.Program != null ? b : null;
 
+            // ---- EngineHook and CNF 2.0 ------------------------------------------------------------------------------------
+            case "enginehook.exe":
+                named("EngineHook", new[] { "enginehook.exe" });
+                kerosene();
+                string toml = here("enginehook.toml"), keeps = b.On != null ? b.On.Data : here("data"), choices = Path.Combine(keeps, @"settings\enginehook-settings.txt");
+                b.Saves = Path.Combine(keeps, "saves");
+                b.Title = () => Path.Combine(root, Value(toml, "game_dir") ?? "game");
+                b.Play = small => Ready(b, Hooked(root, choices, Path.Combine(keeps, "logs")));
+                return b;
+            case "cnf.exe":
+                bool inner = Files.CI.Equals(Path.GetFileName(root), "bin");
+                string pack = inner ? up : root, note = Path.Combine(local, @"cnf\game.txt");
+                if (File.Exists(Path.Combine(pack, "series-x.cmd")))
+                    return null;
+                named(Discovery.Cnf2, new[] { "cnf.exe" });
+                b.On = Safe(file);
+                b.Root = pack;
+                b.Program = null;
+                b.Setup = There(Path.Combine(pack, "configure.cmd"));
+                b.Title = () => Folder(First(note));
+                if (inner && File.Exists(Path.Combine(pack, "launch.cmd")))
+                    b.Play = small =>
+                    {
+                        string at = First(note);
+                        // It asks for the game itself the first time.
+                        Files.Require(at == "" || File.Exists(at), "CNF 2.0 doesn’t find your game any more:\n" + at + "\n\nSet it up again, and pick the game’s program.");
+                        return new Run { File = Path.Combine(pack, "launch.cmd"), Folder = pack, Asks = true, Logs = Path.Combine(pack, "logs") };
+                    };
+                return b;
+
             // ---- VIctory and its forks --------------------------------------------------------------------------------
             case "foxhound.exe":
             case "oceandrive.exe":
+            case "oceandrive-amd.exe":
                 if (!has("victory.exe"))
                     return null;
-                bool fox = name == "foxhound.exe";
+                // One program for NVIDIA cards and one for AMD's, each with settings of its own.
+                if (name == "oceandrive-amd.exe" && has("OceanDrive.exe"))
+                    return Recognise(here("OceanDrive.exe"));
+                bool fox = name == "foxhound.exe", amd = name == "oceandrive-amd.exe" || !fox && has("OceanDrive-AMD.exe") && Cards().Contains("1002") && !Cards().Contains("10DE");
+                if (amd)
+                    b.Program = file = here("OceanDrive-AMD.exe");
                 named(fox ? "Foxhound" : "Ocean Drive", new[] { "victory.exe" });
                 kerosene();
-                b.Title = () => Folder(Value(Path.Combine(local, fox ? @"foxhound\launcher.ini" : @"OceanDrive\launcher.ini"), "game_exe"));
+                b.Title = () => Folder(Value(Path.Combine(local, fox ? @"foxhound\launcher.ini" : amd ? @"OceanDrive\amd\launcher.ini" : @"OceanDrive\launcher.ini"), "game_exe"));
                 if (Has(file, Wide("--play")))
                     b.Play = with("--play");
                 return b;
@@ -531,7 +573,7 @@ namespace KeroseneSetup
                 b.Play = with("--play");
                 return has("revive-runtime.exe") ? b : null;
             case "start-kestrel-next.cmd":
-                named("Kestrel Next", new[] { @"bin\kestrel-next.exe", "kestrel-next.exe" });
+                named("Kestrel Next", new[] { @"bin\kestrel-next.exe", "kestrel-next.exe", @"native\bin\Kestrel-Native.exe" });
                 kerosene();
                 b.Title = () => First(here("game_dir.txt"));
                 b.Play = small => new Run { File = file, Folder = root, Asks = true };
@@ -703,6 +745,18 @@ namespace KeroseneSetup
             return l.Count == 1 ? l[0] : null;
         }
 
+        // What EngineHook's own Play button does: the same program with "play", and the two choices it gives along. It reads the
+        // others itself. It has no window while it prepares, and nothing to ask, so what it writes goes nowhere: its log has it.
+        static Run Hooked(string root, string choices, string logs)
+        {
+            Func<string, string> last = key => Regex.Matches(Files.Text(choices), @"(?m)^[ \t]*" + key + @"[ \t]*=[ \t]*([^\r\n]*?)[ \t]*\r?$").Cast<Match>().Select(m => m.Groups[1].Value).LastOrDefault();
+            var run = new Run { File = Path.Combine(Environment.SystemDirectory, "cmd.exe"), Folder = root, Script = true, Logs = logs,
+                                Args = "/D /S /C \".\\enginehook.exe play" + (last("skip_intro") == "0" ? "" : " -- -skipToIIS") + " <nul >nul 2>nul\"" };
+            if (!String.IsNullOrEmpty(last("ENGINEHOOK_FULLSCREEN")) && String.IsNullOrEmpty(Environment.GetEnvironmentVariable("ENGINEHOOK_FULLSCREEN")))
+                run.Env["ENGINEHOOK_FULLSCREEN"] = last("ENGINEHOOK_FULLSCREEN");
+            return run;
+        }
+
         // ---- Before it starts ---------------------------------------------------------------------------------------
         // These start files only write that the game is missing into a window that closes. So that's said here.
         static Run Ready(Build b, Run run)
@@ -756,16 +810,23 @@ namespace KeroseneSetup
         {
             var cards = new[] { "10DE", "1002", "8086" };
             var names = new[] { "sixmoon.exe", "sixmoon-amd.exe", "sixmoon-intel.exe" };
-            var here = new HashSet<string>();
-            var d = new Display { Size = Marshal.SizeOf(typeof(Display)) };
-            for (int i = 0; EnumDisplayDevices(null, i, ref d, 0); i++)
-                here.Add(Regex.Match(d.Id ?? "", "VEN_(....)").Groups[1].Value.ToUpperInvariant());
+            var here = Cards();
             int own = Array.FindIndex(cards, here.Contains), want = Array.IndexOf(new[] { "nvidia", "amd", "intel" }, picked);
             if (want < 0 || want == 0 && own > 0)
                 want = Math.Max(0, own);
             string exe = Path.Combine(root, names[want]);
             return File.Exists(exe) ? exe : Path.Combine(root, names[0]);
         }
+
+        // Who made the graphics cards of this PC. The tests have their own answer.
+        internal static Func<HashSet<string>> Cards = () =>
+        {
+            var here = new HashSet<string>();
+            var d = new Display { Size = Marshal.SizeOf(typeof(Display)) };
+            for (int i = 0; EnumDisplayDevices(null, i, ref d, 0); i++)
+                here.Add(Regex.Match(d.Id ?? "", "VEN_(....)").Groups[1].Value.ToUpperInvariant());
+            return here;
+        };
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
         struct Display
@@ -791,10 +852,10 @@ namespace KeroseneSetup
         }
 
         // The game Coroq and Kelvaroq were given: the one played last.
-        string Library(string app)
+        string Library(string app, string root)
         {
             object l;
-            var all = Json(Path.Combine(roaming, app, "settings"));
+            var all = Json(app == "Coroq" ? on.CoroqSettings(root) : Path.Combine(roaming, app, "settings"));
             if (all == null || !all.TryGetValue("library", out l) || !(l is object[]))
                 return null;
             return ((object[])l).OfType<Dictionary<string, object>>().OrderByDescending(g => { object n; return g.TryGetValue("lastPlayed", out n) && n is long ? (long)n : 0; })
@@ -862,7 +923,7 @@ namespace KeroseneSetup
         }
 
         // key=value or key = "value", as in .ini and .toml files.
-        static string Value(string file, string key)
+        internal static string Value(string file, string key)
         {
             var m = Regex.Match(Files.Text(file), @"(?im)^[ \t]*" + Regex.Escape(key) + @"[ \t]*=[ \t]*(.*?)[ \t]*\r?$");
             return m.Success && m.Groups[1].Value != "" ? m.Groups[1].Value.Trim('"', '\'').Replace(@"\\", @"\") : null;

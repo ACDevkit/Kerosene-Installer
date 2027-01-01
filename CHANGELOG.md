@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.0.2
+
+EngineHook and CNF 2.0, and the emulators that changed since 2.0.1.
+
+- **EngineHook and CNF 2.0** are found, and you can start them with Play. Kerosene goes in and updates here too, from **Kerosene 0.15.7** on. Until that's out, the app says so instead of putting in one that doesn't work there. EngineHook's saves are on the Saves page. CNF 2.0 keeps its saves in another way, so those aren't.
+- **ReVIve** has a new folder for its mods since 31 December. Press **Update** or **Repair Kerosene** and your Kerosene moves there with its settings. An older ReVIve keeps working.
+- **VCRR's native version** only loads mods from VCRR's own folder, so Kerosene goes there now. The classic version uses it too.
+- **Coroq's portable mode** is known: with a folder called `portable` beside `Coroq.exe`, Kerosene goes in there.
+- **Kestrel Next** starts its native version now, which keeps all mods off. The app says which file starts the one that has them.
+- **Play** works on GIMZZY V6, and starts Ocean Drive's AMD version on a PC with an AMD card.
+- **Vodka Continued** is also watched when its cache is in a folder you chose.
+- **Another launcher called ReVIve,** by Jrjy3, is no longer mistaken for this one. Kerosene doesn't support it yet.
+
+**Coming from 2.0.1:** choose the update in the app, or close it and open the new download. Your emulators, mods, settings and backups stay.
+
 ## 2.0.1
 
 A small update that ends the false virus alarm.

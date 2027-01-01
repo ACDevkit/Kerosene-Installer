@@ -102,14 +102,14 @@ function Invoke-Together([hashtable[]]$jobs) {
 $exe = "$Folder\Kerosene-Installer.exe"
 $builds = @(@{ Name = 'build'; File = $compiler; Arguments = "/noconfig /target:winexe /main:KeroseneSetup.App `"/out:$exe`" `"@$dist\build.rsp`"" })
 if ($Test) {
-    $builds += @{ Name = 'build-engine'; File = $compiler; Arguments = "/noconfig /target:exe /main:KeroseneSetup.Tests `"/out:$dist\EngineTests.exe`" `"$root\tests\Tests.cs`" `"$root\tests\Launchers.cs`" `"$root\tests\Homes.cs`" `"@$dist\build.rsp`"" }
+    $builds += @{ Name = 'build-engine'; File = $compiler; Arguments = "/noconfig /target:exe /main:KeroseneSetup.Tests `"/out:$dist\EngineTests.exe`" `"$root\tests\Tests.cs`" `"$root\tests\Launchers.cs`" `"$root\tests\Homes.cs`" `"$root\tests\Newest.cs`" `"@$dist\build.rsp`"" }
     $builds += @{ Name = 'build-app'; File = $compiler; Arguments = "/noconfig /target:exe /main:KeroseneSetup.BridgeTests `"/out:$dist\AppTests.exe`" `"$root\tests\app\*.cs`" `"@$dist\build.rsp`"" }
     $builds += @{ Name = 'build-stub'; File = $compiler; Arguments = "/nologo /target:winexe `"/out:$dist\TestStub.exe`" `"$root\tests\Stub.cs`"" }
 }
 Invoke-Together $builds
 if ($Test) {
     $checks = @(@{ Name = 'tests-app'; File = "$dist\AppTests.exe"; Arguments = 'all' }, @{ Name = 'tests-engine'; File = "$dist\EngineTests.exe"; Arguments = '--main' })
-    foreach ($part in 'nerr', 'lucia themes', 'darner', 'forks', 'shadder bogdy closing', 'coroq homes', 'more') {
+    foreach ($part in 'nerr', 'lucia themes', 'darner', 'forks', 'shadder bogdy closing', 'coroq homes', 'more', 'hooked cnf', 'moved') {
         $checks += @{ Name = "tests-$($part -replace ' ', '-')"; File = "$dist\EngineTests.exe"; Arguments = "--launchers $part" }
     }
     Invoke-Together $checks

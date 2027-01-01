@@ -56,7 +56,7 @@ const old=()=>S.emus.filter((e,i)=>e.state==='update'&&!sharing(e).some(x=>S.emu
 const plural=(n,a,b)=>n+' '+(n===1?a:b||a+'s');
 const names=l=>l.length===1?l[0].name:l.length===2?l[0].name+' and '+l[1].name:plural(l.length,'emulator');
 const STATE={ready:['ok','check',e=>'Kerosene '+short(e.version)+', up to date'],update:['wn','down',e=>'Kerosene '+short(e.version)+(e.moved?', in an older folder':', update ready')],none:['muted','plus',()=>'No Kerosene yet'],
- no:['muted','info',e=>e.why?'Kerosene can’t go in here':'Kerosene doesn’t support it yet'],unknown:['wn','info',()=>'Kerosene, version unknown'],newer:['muted','info',e=>'Kerosene '+short(e.version)+', newer than this app’s']};
+ no:['muted','info',e=>e.needs?'Needs Kerosene '+e.needs:e.why?'Kerosene can’t go in here':'Kerosene doesn’t support it yet'],unknown:['wn','info',()=>'Kerosene, version unknown'],held:['wn','info',e=>'Kerosene '+short(e.version)+', needs '+e.needs],newer:['muted','info',e=>'Kerosene '+short(e.version)+', newer than this app’s']};
 // What the big button does for this build: start the game, open its launcher, or ask once which program that is.
 const verb=e=>e.play==='play'?'Play':e.play==='launcher'?'Open launcher':'Choose launcher';
 const long=s=>s<60?'under a minute':s<3600?Math.round(s/60)+' min':Math.floor(s/3600)+' h'+(Math.floor(s%3600/60)?' '+Math.floor(s%3600/60)+' min':'');

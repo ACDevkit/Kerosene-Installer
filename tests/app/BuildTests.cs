@@ -68,7 +68,7 @@ namespace KeroseneSetup
             kind("Nerr.exe=" + play, "Nerr 7|play|Nerr.exe --play|*", new[] { @"runtime\bin\larp.exe=" + Exe(), @"runtime\bin\hustler_game.dll=x" });
             kind("funk-launcher.exe=" + Exe(), "FUNK|play|funk-launcher.exe --play|*", new[] { @"bin\larp.exe=" + Exe() });
             kind("larp-rtx-launcher.exe=" + Exe(), "LarpRTX|play|larp-rtx-launcher.exe --play|", new[] { "larp-rtx.exe=" + Exe() });
-            kind("vcrr-launcher.exe=" + Exe(), "VCRR|play|powershell.exe launch.ps1|*la\\vcrr\\mods", new[] { @"bin\vcrr.exe=" + Exe(), @"bin\launch.ps1=" + Ps });
+            kind("vcrr-launcher.exe=" + Exe(), "VCRR|play|powershell.exe launch.ps1|mods", new[] { @"bin\vcrr.exe=" + Exe(), @"bin\launch.ps1=" + Ps });
             kind("Clancy Launcher.exe=" + Exe(), "Clancy|launcher||*la\\clancy\\mods", new[] { @"bin\clancy.exe=" + Exe() });
             kind("Yotikz.exe=" + Exe(), "Yotikz|launcher||", new[] { @"bin\yotikz.exe=" + Exe() });
             kind("MiniVI-Launcher-portable.exe=" + Exe(), "MiniXS|launcher||*", new string[0]);
@@ -83,7 +83,16 @@ namespace KeroseneSetup
             kind("Foxhound.exe=" + play, "Foxhound|play|Foxhound.exe --play|*", new[] { "victory.exe=" + Exe() });
             kind("OceanDrive.exe=" + play, "Ocean Drive|play|OceanDrive.exe --play|*", new[] { "victory.exe=" + Exe() });
             kind("VIctory-Bogdy-Launcher.exe=" + Exe(), "VIctory - Bogdy|play|VIctory-Bogdy-Launcher.exe --play|*v8", new string[0]);
-            kind("revive.exe=" + Exe(), "ReVIve|play|revive.exe --play|*la\\VictoryX\\mods", new[] { "revive-runtime.exe=" + Exe() });
+            kind("revive.exe=" + Exe(), "ReVIve|play|revive.exe --play|*la\\ReVIve\\mods", new[] { "revive-runtime.exe=" + Exe() });
+            string eh = Exe() + "enginehook", toml = "[paths]\ngame_dir = '" + title + "'\n";
+            kind("enginehook.exe=" + eh, "EngineHook|play|cmd.exe /D /S /C \".\\enginehook.exe play -- -skipToIIS <nul >nul 2>nul\"|mods", new[] { "enginehook.toml=" + toml });
+            kind("enginehook.exe=" + eh, "EngineHook|play|cmd.exe /D /S /C \".\\enginehook.exe play <nul >nul 2>nul\"|mods", new[] { "enginehook.toml=" + toml, "data\\settings\\enginehook-settings.txt=skip_intro=1\r\nskip_intro=0\r\n" });
+            kind("enginehook.exe=" + eh, "EngineHook|play|cmd.exe /D /S /C \".\\enginehook.exe play -- -skipToIIS <nul >nul 2>nul\"|mods", new[] { @"game\game_scarlett_master.exe=x" });
+            kind("enginehook.exe=" + eh, "EngineHook|play|! doesn’t know where your game is|mods", new string[0]);
+            kind(@"bin\cnf.exe=" + Exe(), "CNF 2.0|play|launch.cmd |mods", new[] { "launch.cmd=x", "configure.cmd=x", @"bin\SDL3.dll=x" });
+            kind(@"bin\cnf.exe=" + Exe(), "CNF 2.0|||mods", new[] { "readme.txt=x" });
+            kind("COPYRIGHT-GIMZZY.txt=x", "GIMZZY|play|Gimzzy Launcher.exe --quick|mods", new[] { @"bin\larp.exe=" + Exe(), "Gimzzy Launcher.exe=" + Exe() });
+            kind("OceanDrive-AMD.exe=" + play, "Ocean Drive|play|OceanDrive-AMD.exe --play|*", new[] { "victory.exe=" + Exe() });
             kind("start-kestrel-next.cmd=x", "Kestrel Next|play|start-kestrel-next.cmd |*la\\kestrel-next\\mods", new[] { @"bin\kestrel-next.exe=" + Exe() });
             kind("JustCity.exe=" + Exe("justcity-settings.txt", "DARNER_GAME_DIR"), "JustCity|play|JustCity.exe play|", new[] { "oyun-yolu.txt=" + dir });
             kind("darner-0.4.exe=" + Exe("DARNER_GAME_DIR"), "Darner|play|darner-0.4.exe |*", new string[0]);
@@ -119,6 +128,46 @@ namespace KeroseneSetup
                 put(@"six\bin\" + f, Exe());
             var six = builds.At(Path.Combine(at, @"six\bin\sixmoon.exe"));
             Is(six.Root == Path.Combine(at, "six") && six.Play(false).Args == "play \"" + game + "\"" && six.Play(false).File.EndsWith("sixmoon-amd.exe"), "sixmoon's program is the one picked in it");
+            // What EngineHook and CNF 2.0 need besides.
+            put(@"eh\enginehook.exe", Exe());
+            put(@"eh\enginehook.toml", "[paths]\ngame_dir = '" + title + "'\ndata_dir = 'far'\n");
+            put(@"eh\far\settings\enginehook-settings.txt", "# ENGINEHOOK_FULLSCREEN=0\nENGINEHOOK_FULLSCREEN=1\n");
+            var hooked = builds.At(Path.Combine(at, @"eh\enginehook.exe"));
+            var begun = hooked.Play(false);
+            Is(begun.Env["ENGINEHOOK_FULLSCREEN"] == "1" && begun.Script && begun.Logs == Path.Combine(at, @"eh\far\logs") && hooked.Saves == Path.Combine(at, @"eh\far\saves") && hooked.Title() == title && hooked.Tells,
+               "EngineHook starts full screen when that's chosen, and its data can be elsewhere");
+            put(@"cf\bin\cnf.exe", Exe());
+            put(@"cf\launch.cmd", "x");
+            put(@"cf\configure.cmd", "x");
+            var cnf = builds.At(Path.Combine(at, @"cf\bin\cnf.exe"));
+            Is(cnf.Play(false).Asks && cnf.Title() == null && cnf.Setup == Path.Combine(at, @"cf\configure.cmd") && cnf.Tells, "CNF 2.0 asks for the game itself the first time");
+            put(@"la\cnf\game.txt", game + "\r\n");
+            Is(cnf.Play(false) != null && cnf.Title() == title, "CNF 2.0 knows the game it was given");
+            put(@"la\cnf\game.txt", @"Z:\gone\x.exe");
+            string gone = null;
+            try { cnf.Play(false); } catch (InvalidDataException e) { gone = e.Message; }
+            Is(gone != null && gone.Contains("doesn’t find your game"), "CNF 2.0: a game that's gone is said");
+            File.Delete(Path.Combine(at, @"la\cnf\game.txt"));
+            put(@"cf\series-x.cmd", "x");
+            Is(builds.At(Path.Combine(at, @"cf\bin\cnf.exe")) == null, "an older launcher with a cnf.exe isn't CNF 2.0");
+
+            // Ocean Drive has one program for each make of card.
+            foreach (string f in new[] { "OceanDrive.exe", "OceanDrive-AMD.exe", "victory.exe" })
+                put(@"od\" + f, play);
+            var cards = Builds.Cards;
+            foreach (var pair in new[] { new[] { "1002", "OceanDrive-AMD.exe" }, new[] { "10DE", "OceanDrive.exe" }, new[] { "1002 10DE", "OceanDrive.exe" }, new[] { "8086", "OceanDrive.exe" } })
+            {
+                Builds.Cards = () => new HashSet<string>(pair[0].Split(' '));
+                var drive = new[] { "OceanDrive.exe", "OceanDrive-AMD.exe", "victory.exe" }.Select(f => builds.At(Path.Combine(at, @"od\" + f))).ToList();
+                Is(drive.All(d => d.Key == Path.Combine(at, @"od\OceanDrive.exe") && Path.GetFileName(d.Play(false).File) == pair[1] && d.Program == d.Play(false).File), "Ocean Drive on a PC with " + pair[0]);
+            }
+            Builds.Cards = cards;
+            put(@"ra\app.skuza.vodka\launcher-config.json", "{\"paths\":{\"cacheDir\":\"" + Path.Combine(at, "cache far").Replace("\\", "\\\\") + "\"}}");
+            put(@"cache far\native\1\larp.exe", Exe());
+            put(@"vn\vodka-continued-launcher.exe", Exe());
+            put(@"vn\vodka-continued.exe", Exe());
+            Is(builds.At(Path.Combine(at, @"vn\vodka-continued.exe")).Games().Contains(Path.Combine(at, @"cache far\native\1\larp.exe")), "Vodka Continued's native game, in the cache its settings name");
+            File.Delete(Path.Combine(at, @"ra\app.skuza.vodka\launcher-config.json"));
             put(@"hu\PLAY.cmd", "x");
             foreach (string f in new[] { "shadermaker.exe", "hustler.exe", "larp.exe" })
                 put(@"hu\bin\" + f, Exe());
@@ -215,6 +264,32 @@ namespace KeroseneSetup
             Is((string)one("Project Kovak")["state"] == "ready" && File.Exists(Path.Combine(pc.At, @"Games\k\xinput1_4.dll")), "it goes in, with its loader");
             pc.Do("remove", "", one("Project Kovak")["id"].ToString());
             Is((string)one("Project Kovak")["state"] == "none" && !File.Exists(Path.Combine(pc.At, @"Games\k\xinput1_4.dll")), "and out again");
+            // EngineHook and CNF 2.0 wait for a newer Kerosene, and can be played without.
+            foreach (var pair in new[] { new[] { "EngineHook", @"h\enginehook.exe" }, new[] { "CNF 2.0", @"n\bin\cnf.exe" } })
+            {
+                string there = pc.Put(@"Games\" + pair[1], Exe());
+                pc.Put(@"Games\n\launch.cmd", "x");
+                pc.Ask("search", "{\"again\":true}");
+                pc.Take(pc.Ask("scan"));
+                var e = one(pair[0]);
+                string before = pc.Snap();
+                if (Release.Compare(Release.Bundled, Release.NewestLaunchers) < 0)
+                    Is((string)e["state"] == "no" && (string)e["needs"] == "0.15.7" && ((string)e["why"]).Contains(pair[0] + " needs Kerosene 0.15.7 or newer") && (string)e["play"] == "play" && (string)e["mods"] != "" &&
+                           pc.Refused("review", "{\"mode\":\"install\",\"targets\":[" + e["id"] + "]}").Contains("needs Kerosene 0.15.7") && pc.Snap() == before, pair[0] + " waits for the Kerosene that knows it");
+                else
+                    Is((string)e["state"] == "none" && e["needs"] == null, pair[0] + " can have it");
+                // One put in by hand.
+                string asi = pc.Put(@"Games\" + pair[1].Split('\\')[0] + @"\mods\Kerosene.asi", "KEROSENE-VERSION:0.15.5-alpha:");
+                pc.Take(pc.Ask("scan"));
+                e = one(pair[0]);
+                if (Release.Compare(Release.Bundled, Release.NewestLaunchers) < 0)
+                    Is((string)e["state"] == "held" && (string)e["needs"] == "0.15.7" && pc.Ask("review", "{\"mode\":\"remove\",\"targets\":[" + e["id"] + "]}")["plan"] != null, pair[0] + ": one that's too old isn't offered an update, and can go");
+                else
+                    Is((string)e["state"] == "update", pair[0] + ": an older one is updated");
+                File.Delete(asi);
+                File.Delete(there);
+                pc.Take(pc.Ask("scan"));
+            }
             // Picked by the player, with no launcher the app knows.
             pc.Put(@"Far\x\some.exe", Exe("xinput1_4.dll", "xgameruntime"));
             Is(((object[])pc.Bridge.Add(Path.Combine(pc.At, @"Far\x"))).Length == 1, "a folder with any other one can be added");

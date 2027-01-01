@@ -185,7 +185,10 @@ namespace KeroseneSetup
                     { "themes", () => CheckStockThemes(release, old) },
                     { "coroq", () => CheckCoroq(Pretend(Release.MoreLaunchers), Pretend(Release.NewLaunchers)) },
                     { "homes", () => { var next = Pretend(Release.MoreLaunchers); CheckHomes(next); CheckSuspect(next); CheckLeila(next); } },
-                    { "more", () => CheckMore(Pretend(Release.MoreLaunchers)) }
+                    { "more", () => CheckMore(Pretend(Release.MoreLaunchers)) },
+                    { "hooked", () => CheckHooked(Pretend(Release.NewestLaunchers), Pretend(Release.MoreLaunchers)) },
+                    { "cnf", () => CheckCnf(Pretend(Release.NewestLaunchers), Pretend(Release.MoreLaunchers)) },
+                    { "moved", () => CheckMoved(Pretend(Release.MoreLaunchers)) }
                 };
                 foreach (string name in only.Length > 0 ? only : checks.Keys.ToArray())
                     checks[name]();

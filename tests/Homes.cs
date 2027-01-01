@@ -131,28 +131,30 @@ namespace KeroseneSetup
             var all = new[] {
                 new[] { "clancy-larp", "clancy", "clancy", @"bin\clancy.exe", "Clancy Launcher.exe", "F4" }, new[] { "Mandy", "mandy", "leonida", "leonida.exe", "mandy-launcher.exe", "F2" },
                 new[] { "vcrr", "vcrr", "vcrr", @"bin\vcrr.exe", "vcrr-launcher.exe", "F4" }, new[] { "Kestrel Next", "kestrel", "kestrel-next", "kestrel-next.exe", "start-kestrel-next.cmd", "F4" },
-                new[] { "ReVIve", "revive", "VictoryX", "revive-runtime.exe", "revive.exe", "F4" } };
+                new[] { "ReVIve", "revive", "ReVIve", "revive-runtime.exe", "revive.exe", "F4" } };
             foreach (var one in all)
             {
                 string name = one[0], word = one[1], home = @"la\" + one[2];
                 var pc = new Pc("home ^&(x) " + word);
                 pc.Put(@"Games\it\" + one[3]);
                 pc.Put(@"Games\it\" + one[4]);
-                string mods = pc.At(home + @"\mods");
+                // vcrr's native version only reads the folder beside its launcher.
+                bool inside = word == "vcrr";
+                string where = inside ? @"Games\it" : home, mods = pc.At(where + @"\mods");
                 Is(new[] { @"Games\it", @"Games\it\" + one[3], @"Games\it\" + one[4] }.All(f => pc.Found.Identify(pc.At(f)).Mods == mods && pc.Found.Identify(pc.At(f)).Name == name),
                    name + ": its folder and its programs lead to its place in AppData");
                 Is(Only(pc, name).Mods == mods, name + ": found by its program, with nothing of it in AppData yet");
                 var t = pc.Found.Identify(pc.At(@"Games\it"));
                 Is(t.Key == one[5] && t.Loader == null && t.Programs.Length > 0, name + ": its key");
-                pc.Put(home + @"\mods\Kerosene.asi.disabled", "KEROSENE-VERSION:0.14.0-alpha:");
-                pc.Put(home + @"\mods\other.asi.disabled");
+                pc.Put(where + @"\mods\Kerosene.asi.disabled", "KEROSENE-VERSION:0.14.0-alpha:");
+                pc.Put(where + @"\mods\other.asi.disabled");
                 var p = pc.Do(next, Mode.Install, t);
-                Is(Whole(t, next) && !Directory.Exists(pc.At(@"Games\it\mods")) && !pc.Has(home + @"\mods\Kerosene.asi.disabled") && pc.Has(home + @"\mods\other.asi.disabled"),
+                Is(Whole(t, next) && !Directory.Exists(pc.At((inside ? home : @"Games\it") + @"\mods")) && !pc.Has(where + @"\mods\Kerosene.asi.disabled") && pc.Has(where + @"\mods\other.asi.disabled"),
                    name + ": in its own mods folder, and a switched-off copy goes");
-                Twice(pc, next, t, name + "|any|" + word + "|" + mods);
-                Is(Only(pc, name).Mods == mods && pc.Found.Identify(mods).Mods == mods && pc.Found.Identify(pc.At(home)).Mods == mods, name + ": found by its place in AppData");
+                Twice(pc, next, t, name + "|any|" + (inside ? pc.At(where) : word) + "|" + mods);
+                Is(Only(pc, name).Mods == mods && pc.Found.Identify(mods).Mods == mods && pc.Found.Identify(pc.At(where)).Mods == mods, name + ": found by its place in AppData");
                 pc.Do(next, Mode.Remove, t);
-                Is(!t.Installed && !File.Exists(t.Hook) && pc.Has(home + @"\mods\other.asi.disabled") && pc.Records == "", name + ": uninstalled");
+                Is(!t.Installed && !File.Exists(t.Hook) && pc.Has(where + @"\mods\other.asi.disabled") && pc.Records == "", name + ": uninstalled");
 
                 // A Kerosene beside its program starts first, so that's the one to look after.
                 pc = new Pc("beside " + word);
@@ -160,7 +162,7 @@ namespace KeroseneSetup
                 pc.Put(@"Games\it\mods\Kerosene.asi", "KEROSENE-VERSION:0.14.0-alpha:");
                 pc.Put(@"Games\it\mods\Kerosene\settings.ini", "mine");
                 t = pc.Found.Identify(pc.At(@"Games\it"));
-                Is(t.Mods == pc.At(@"Games\it\mods") && t.Version == "0.14.0-alpha" && t.Also.Count == 1, name + ": a copy beside its program is the one that counts");
+                Is(t.Mods == pc.At(@"Games\it\mods") && t.Version == "0.14.0-alpha" && t.Also.Count == (word == "revive" ? 2 : 1), name + ": a copy beside its program is the one that counts");
                 pc.Do(next, Mode.Update, t);
                 Is(Whole(t, next) && !Directory.Exists(pc.At(home)) && Files.Text(t.Settings) == "mine" && pc.Records == name + "|any|" + pc.At(@"Games\it") + "|" + t.Mods + "\r\n",
                    name + ": it's updated where it is");

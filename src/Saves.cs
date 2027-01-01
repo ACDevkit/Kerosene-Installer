@@ -31,17 +31,17 @@ namespace KeroseneSetup
             "larp", "larp-nerr", "vodka", "vodka-continued", "kovak", "MiniXS", "victory", "victory-amd", "victory-nvidia", "victory-intel", "vesper",
             "kelvaroq-engine", "coroq-engine", "coroq-engine-znver4", "coroq-engine-znver5", "leonida", "leonida-native-game", "darner", "foxhound", "oceandrive", "tequila",
             "suspect-classic", "suspect-classic-znver5", "suspect-native", "victory-suspect", "victory-suspect-znver5", "victory-suspect-native", "leila", "clancy", "clancy-game", "clancy-native",
-            "vcrr", "kestrel-next", "revive-runtime", "shadder-classic", "shadder-legacy-engine", "shadder-nort-engine", "game_scarlett_master" };
+            "vcrr", "vcrr-game", "kestrel-next", "revive-runtime", "enginehook", "cnf", "shadder-classic", "shadder-legacy-engine", "shadder-nort-engine", "game_scarlett_master" };
 
         // Where the builds keep their data when nobody moved it, from the same source, and whose it is.
         static readonly string[,] Usual = {
             { "la", @"larp\data", "LARP" }, { "ra", @"GimzzyLarp\data", "GIMZZY’s LARP" }, { "ra", @"app.skuza.vodka\data", "VODKA" }, { "la", @"darner\data", "Darner" },
             { "la", @"kelvaroq\data", "Kelvaroq" }, { "la", @"Coroq\data", "Coroq" }, { "la", @"victory\data", "VIctory" },
             { "ra", @"app.tequila.launcher\data", "Tequila" }, { "la", @"Suspect\data", "Suspect" }, { "la", @"VIctorySuspect\data", "Suspect" }, { "la", @"Leila\data", "Leila" },
-            { "la", @"clancy\data", "Clancy" }, { "la", @"leonida\data", "Mandy" }, { "la", @"vcrr\data", "VCRR" }, { "la", @"kestrel-next\data", "Kestrel Next" }, { "la", @"VictoryX\data", "ReVIve" } };
+            { "la", @"clancy\data", "Clancy" }, { "la", @"leonida\data", "Mandy" }, { "la", @"vcrr\data", "VCRR" }, { "la", @"kestrel-next\data", "Kestrel Next" }, { "la", @"ReVIve\data", "ReVIve" }, { "la", @"VictoryX\data", "ReVIve" } };
         static readonly Dictionary<string, string> Runners = new Dictionary<string, string>(Files.CI) {
             { "vodka.exe", "VODKA" }, { "larp.exe", "LARP" }, { "victory.exe", "VIctory" }, { "darner.exe", "Darner" }, { "kelvaroq-engine.exe", "Kelvaroq" }, { "coroq-engine.exe", "Coroq" }, { "coroq-engine-znver4.exe", "Coroq" }, { "coroq-engine-znver5.exe", "Coroq" }, { "tequila.exe", "Tequila" }, { "leila.exe", "Leila" },
-            { "suspect-classic.exe", "Suspect" }, { "suspect-native.exe", "Suspect" }, { "clancy.exe", "Clancy" }, { "clancy-game.exe", "Clancy" }, { "leonida.exe", "Mandy" }, { "vcrr.exe", "VCRR" } };
+            { "suspect-classic.exe", "Suspect" }, { "suspect-native.exe", "Suspect" }, { "clancy.exe", "Clancy" }, { "clancy-game.exe", "Clancy" }, { "leonida.exe", "Mandy" }, { "vcrr.exe", "VCRR" }, { "vcrr-game.exe", "VCRR" }, { "enginehook.exe", "EngineHook" }, { "cnf.exe", "CNF 2.0" } };
 
         readonly string local, roaming, hooks, own, note;
         readonly Func<IEnumerable<Build>> builds;
@@ -53,7 +53,7 @@ namespace KeroseneSetup
             string one = null;
             foreach (var p in System.Diagnostics.Process.GetProcesses())
                 using (p)
-                    if (one == null && names.Contains(p.ProcessName))
+                    if (one == null && names.Contains(p.ProcessName) && Commands.IsGame(p.ProcessName + ".exe", p.Id))
                         one = p.ProcessName;
             return one;
         };
@@ -116,6 +116,7 @@ namespace KeroseneSetup
                             of(p.Source).Points.Add(p);
                     }
             var places = Enumerable.Range(0, Usual.GetLength(0)).Select(i => Path.Combine(Usual[i, 0] == "la" ? local : roaming, Usual[i, 1]))
+                             .Concat(builds().Select(b => b.Saves).Where(d => d != null))
                              .Concat(builds().SelectMany(b => Programs(b).Select(Path.GetDirectoryName).Concat(new[] { b.Root, b.On != null && b.On.Arg != null ? b.On.Root : null }).Where(d => d != null).Select(d => Path.Combine(d, "data"))));
             foreach (string saves in places.Select(d => Path.Combine(d, Title, "saves")).Distinct(Files.CI))
                 if (!all.ContainsKey(saves) && Any(saves))

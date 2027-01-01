@@ -55,7 +55,14 @@ group('Emulators','The list, and each kind of page behind Details.',[
  ['emu-moved','In an older folder','odd',()=>go('emu:2'),/Move Kerosene over.*Details/],
  ['emu-newer','Newer than this app’s','many',()=>go('emu:9'),/newer than this app’s/],
  ['emu-no','Kerosene doesn’t support it','many',()=>go('emu:11'),/Kerosene isn’t made for JAXE yet/],
- ['emu-cant','Kerosene can’t go in','many',()=>go('emu:13'),/won’t follow a link/]]);
+ ['emu-cant','Kerosene can’t go in','many',()=>go('emu:13'),/won’t follow a link/],
+    ['home-waits','On Home','waits',null,/EngineHook.*Needs 0\.15\.7.*CNF 2\.0.*Needs 0\.15\.7/],
+    ['emus-waits','Two that need a newer Kerosene','waits',()=>go('emus'),/6 emulators found.*EngineHook.*Needs Kerosene 0\.15\.7.*CNF 2\.0.*Needs Kerosene 0\.15\.7/],
+    ['emu-waits','One that needs a newer Kerosene','waits',()=>go('emu:4'),/EngineHook needs Kerosene 0\.15\.7 or newer.*You can start the game already/],
+    ['play-waits','And how it starts','waits',()=>{DO.choose(5);go('play')},/CNF 2\.0.*Needs Kerosene 0\.15\.7/],
+    ['emu-held','One with a Kerosene that’s too old for it','waits&held',()=>go('emu:5'),/Kerosene 0\.15\.5, needs 0\.15\.7.*needs Kerosene 0\.15\.7 or newer.*may not work.*Uninstall Kerosene/],
+    ['emus-newest','EngineHook and CNF 2.0','newest',()=>go('emus'),/EngineHook.*CNF 2\.0/],
+    ['emu-newest','EngineHook, with Kerosene','newest',()=>go('emu:4'),/EngineHook.*Uninstall/]]);
 
 group('Mods','What’s on the chosen emulator, the Workshop, and your own files.',[
  ['mods','Installed','',()=>shelf(),/Stunt Cam.*Update to 1\.4\.1.*Kerosene starts in it/],
