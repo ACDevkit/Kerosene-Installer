@@ -41,7 +41,7 @@ const opt=k=>{const i=kept[k];return Number.isInteger(i)&&i>=0&&i<OPT[k][1].leng
 // Where the app is, and the way back from there: [page, how far down, what had the focus].
 let route={p:'home',a:''},trail=[];
 const S={scan:'busy',error:'',version:'',builtin:'',emus:[],cur:0,online:null,app:{},newApp:null,catalog:null,saves:null,replaced:null,kept:0,saving:false,flipping:false,reading:false,task:null,game:null,cart:new Map(),picked:new Set(),
- seeking:false,find:'',finde:'',more:new Set(),kind:'all',sort:'top',tab:0,checking:false,start:null,renewing:null,pad:'x',near:0,pulled:[]};
+ seeking:false,find:'',finde:'',more:new Set(),kind:'all',sort:'top',tab:0,checking:false,start:null,renewing:null,rpf:null,getting:false,pad:'x',near:0,pulled:[]};
 const short=v=>String(v||'').replace(/-alpha$/,'');
 const cur=()=>S.emus[S.cur]||null;
 // Whether version a is newer than b, the way the engine compares them.
@@ -70,7 +70,7 @@ const host=window.chrome&&chrome.webview,waiting=new Map();let asked=0;
 const ask=(what,more,files)=>new Promise((yes,no)=>{const id=++asked;
  if(host){waiting.set(id,[yes,no]);const m=JSON.stringify({id,ask:what,...more});files?host.postMessageWithAdditionalObjects(m,files):host.postMessage(m)}
  else sample.then(f=>f(what,files?{...more,files}:more||{})).then(yes,no)});
-// What C# says unasked: {game:{uid,stage,text,seconds,played}} when the game starts, shows or closes, {found:[...]} while the drives are searched, {progress:[percent,file]} while it writes, {fetched:percent} while the app's own update downloads, {closing:true} when the window is asked to close then.
+// What C# says unasked: {game:{uid,stage,text,seconds,played}} when the game starts, shows or closes, {found:[...]} while the drives are searched, {progress:[percent,file]} while it writes, or {progress:[-1,step]} for a step nobody has a number for, {fetched:percent} while the app's own update or vicerpf downloads, {closing:true} when the window is asked to close then.
 let heard=()=>{};
 if(host)host.addEventListener('message',e=>{const m=e.data,w=waiting.get(m.id);if(!w){heard(m);return}waiting.delete(m.id);m.failed?w[1](new Error(m.failed)):w[0](m.data)});
 const sample=host?null:new Promise((yes,no)=>{const s=document.createElement('script');s.src='sample.js';s.onload=()=>yes(window.sampleAnswer);s.onerror=no;document.head.append(s)});

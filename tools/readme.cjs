@@ -1,8 +1,9 @@
 // The pictures of the README and the guide, in docs/: the header, its still version, the one for link previews, the buttons,
-// and one of each page.
+// one of each page, and adding a game mod step by step.
 // The app in it is the real one, on its sample data: see film.cjs, and docs/DEVELOPING.md.
 //   node tools/readme.cjs            everything
 //   node tools/readme.cjs pages      only the guide's pages
+//   node tools/readme.cjs game       only the steps of adding a game mod
 //   node tools/readme.cjs 0 2 5      only these seconds of the header, as dist/film/readme-<second>.png, to look at
 const {film, webp, shared, tools, sharp, root} = require('./film.cjs'), fs = require('node:fs'), path = require('node:path'), {chromium} = require('playwright');
 const docs = path.join(root, 'docs'), out = path.join(root, 'dist/film');
@@ -86,8 +87,20 @@ async function pages() {
   }}, async (t, i, shot) => { if (i % 30 === 29) await sharp(await shot()).webp({quality: 88}).toFile(path.join(docs, LIST[n][0] + '.webp')) })
 }
 
+// Adding a game mod, a picture for each step of docs/GAME-MODS.md. What to do for it, and the time it takes.
+async function gameMods() {
+  const LIST = [['guide-game-mods', () => { go('mods'); setTimeout(() => { for (const h of view.querySelectorAll('h2')) if (h.textContent === 'Game mods') view.scrollTop += h.getBoundingClientRect().top - 60 }, 1000) }],
+                ['guide-game-review', () => dropped([{name: 'Game mod.zip'}])], ['guide-game-run', () => { window.hold = true; run() }], ['guide-game-done', () => { window.goon = true }]];
+  const only = '<!doctype html><style>body{margin:0;overflow:hidden}iframe{display:block;border:0}</style>APP<script>window.tick=(old=>m=>old(m))(tick)</script>';
+  let n = -1;
+  await film({html: only, query: '?listed', size: [1104, 712], view: [1104, 712], seconds: LIST.length * 2, fps: 20, frame: async ({t, app}) => {
+    const i = Math.floor(t / 2); if (i !== n) { n = i; await app.evaluate(LIST[i][1]) }
+  }}, async (t, i, shot) => { if (i % 40 === 39) await sharp(await shot()).webp({quality: 88}).toFile(path.join(docs, LIST[n][0] + '.webp')) })
+}
+
 (async () => {
   if (process.argv[2] === 'pages') return pages();
+  if (process.argv[2] === 'game') return gameMods();
   fs.mkdirSync(out, {recursive: true});
   const only = process.argv.slice(2).map(Number), frames = [], set = {html, query: '', size: [940, 620], seconds: only.length ? Math.max(...only) + 1 / FPS : END, fps: FPS, frame};
   await film(set, async (t, i, shot) => {
@@ -98,6 +111,7 @@ async function pages() {
   if (only.length) return;
   await webp(frames, FPS, path.join(docs, 'header.webp'), 28);
   await pages();
+  await gameMods();
   await buttons()
 })().catch(e => {
   console.error(e);

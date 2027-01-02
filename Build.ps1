@@ -105,6 +105,7 @@ if ($Test) {
     $builds += @{ Name = 'build-engine'; File = $compiler; Arguments = "/noconfig /target:exe /main:KeroseneSetup.Tests `"/out:$dist\EngineTests.exe`" `"$root\tests\Tests.cs`" `"$root\tests\Launchers.cs`" `"$root\tests\Homes.cs`" `"$root\tests\Newest.cs`" `"@$dist\build.rsp`"" }
     $builds += @{ Name = 'build-app'; File = $compiler; Arguments = "/noconfig /target:exe /main:KeroseneSetup.BridgeTests `"/out:$dist\AppTests.exe`" `"$root\tests\app\*.cs`" `"@$dist\build.rsp`"" }
     $builds += @{ Name = 'build-stub'; File = $compiler; Arguments = "/nologo /target:winexe `"/out:$dist\TestStub.exe`" `"$root\tests\Stub.cs`"" }
+    $builds += @{ Name = 'build-vicerpf-stub'; File = $compiler; Arguments = "/nologo /target:exe `"/out:$dist\VicerpfStub.exe`" `"/reference:$framework\System.Web.Extensions.dll`" `"/reference:$framework\System.IO.Compression.dll`" `"$root\tests\VicerpfStub.cs`"" }
 }
 Invoke-Together $builds
 if ($Test) {

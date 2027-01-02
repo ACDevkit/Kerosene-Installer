@@ -105,6 +105,12 @@ namespace KeroseneSetup
             return best;
         }
 
+        // Game mods have no backup, so the mod loader they need stays with them whatever goes back.
+        static bool ForGameMods(string path)
+        {
+            return Files.CI.Equals(Path.GetFileName(path), Vicerpf.LoaderFile);
+        }
+
         // ---- The list -------------------------------------------------------------------------------------------------
         internal static object[] List(string home, IEnumerable<Build> builds)
         {
@@ -127,7 +133,7 @@ namespace KeroseneSetup
                 }
                 try
                 {
-                    var kept = k.Files.Where(f => f.Copy != null && !f.Path.StartsWith(home + "\\", StringComparison.OrdinalIgnoreCase)).ToList();
+                    var kept = k.Files.Where(f => f.Copy != null && !ForGameMods(f.Path) && !f.Path.StartsWith(home + "\\", StringComparison.OrdinalIgnoreCase)).ToList();
                     if (kept.Count == 0)
                         continue;  // a first install replaces nothing
                     var asi = kept.FirstOrDefault(f => Files.CI.Equals(Path.GetFileName(f.Path), "Kerosene.asi"));
@@ -180,7 +186,7 @@ namespace KeroseneSetup
                     bool mine;
                     if (!owned.TryGetValue(f.Path, out mine))
                         owned[f.Path] = mine = Files.CI.Equals(f.Path, installs) || Owners(home, known, f.Path).Any(o => on.Any(t => Files.CI.Equals(t.Mods, o.Mods)));
-                    if (!mine)
+                    if (!mine || ForGameMods(f.Path))
                         continue;
                     was[f.Path] = f;
                     if (!ours.ContainsKey(f.Path))

@@ -30,6 +30,7 @@ It's one EXE: a window that shows the page in `ui/` with WebView2, on the code i
 | `src/Saves.cs`, `src/Backups.cs` | Game progress, and Kerosene's own files | `tests/app/SavesTests.cs`, `tests/app/BackupTests.cs` |
 | `src/Workshop.cs`, `src/Items.cs`, `src/Addons.cs` | The Workshop, and what an addon or theme may hold | `tests/Tests.cs` |
 | `src/Own.cs`, `src/Removing.cs`, `src/Shop.cs` | Your own files, taking mods out, and what the Workshop brings along | `tests/app/OwnTests.cs`, `tests/app/RemovingTests.cs`, `tests/app/ShopTests.cs` |
+| `src/GameMods.cs`, `src/Vicerpf.cs` | Mods for the game's own files, and vicerpf, which builds them in. It runs as a program of its own and answers in JSON | `tests/app/GameModTests.cs`, with `tests/VicerpfStub.cs` in its place |
 | `src/Switches.cs` | Addons on and off, the theme it starts in, its menu's settings | `tests/app/SwitchTests.cs`, `tests/app/OptionTests.cs` |
 | `src/Release.cs`, `src/News.cs`, `src/ViceHook.cs` | Releases of Kerosene and what's new in them, and ViceHook | `tests/Tests.cs` |
 | `src/SelfUpdate.cs`, `src/Desktop.cs` | The app's own update, the Start menu and Installed apps | `tests/app/AppTests.cs`, `tests/Tests.cs` |
@@ -59,6 +60,58 @@ These run only a part, or use the network or your PC:
 | `dist\EngineTests.exe --vicehook-check` | Fetches the latest ViceHook and compares each emulator's. Read only. |
 | `dist\EngineTests.exe --app-check` | Updates a copy in `dist` to the latest published version of the app |
 
+## Game mods and vicerpf
+
+[vicerpf](https://github.com/0x000NULL/vicerpf) builds a mod into copies of the game's archives, and its mod loader gives those to the game. Nothing of it is in the EXE or in this repository. The app downloads the newest release, keeps it in `%LOCALAPPDATA%\Kerosene\Setup\vicerpf\<version>` and runs `vicerpf.exe` as a program of its own.
+
+- `src/GameMods.cs` has what the page can ask for, the review and the commit. The mod loader goes in as a normal `Batch`, and vicerpf does the rest.
+- `src/Vicerpf.cs` has the download, the commands and what their answers mean. Nothing else in the app knows how vicerpf talks.
+- `src/GameFolder.cs` keeps the game's folder that a player chose, for an emulator that doesn't say it. It's in `vicerpf\game-folders.txt`, a line for each mods folder.
+- In `ui/`, look for `gamemods`, `gameadd` and `MODS.game`. [DESIGN.md](DESIGN.md#game-mods) says why it looks the way it does, and [GAME-MODS.md](GAME-MODS.md) has each message with what to do.
+
+### How it's called
+
+| In the app | Command |
+| --- | --- |
+| The Mods page, and before and after each change | `vicerpf mod list --mods <mods folder> --json --game <game folder>` |
+| The review of a new mod | `vicerpf mod check --mods <mods folder> --json -- <game folder> <mod>` |
+| Add | `vicerpf mod install --mods <mods folder> --json -- <game folder> <mod>`, with `--force` before the `--` when it's for another version of the game and the player agreed |
+| Remove, Switch off, Switch on | `vicerpf mod uninstall`, `off` or `on`, `--mods <mods folder> --json -- <game folder> <name>` |
+| Rebuild them, Clean up | `vicerpf mod redeploy --mods <mods folder> --json -- <game folder>` |
+
+- **Answers** are JSON on standard output, one object a line. A line with `progress` says which archive it's at, with `percent`, `part` and `parts`. Warnings are lines on standard error that start with `warning: `.
+- **Exit code** 0 is done, 1 is an `error` in vicerpf's words, and 3 is a file that another program has open. `Plain` takes out of those words what only helps at a command line.
+- **It never asks.** Its input is closed, so it can't wait for an answer.
+- **Cancel** ends the process. vicerpf undoes a change that was stopped halfway at the start of its next command, so the app runs `mod list` right away and compares the mods folder with how it was. Only when that isn't sure does the player hear that it isn't. A review ends the same way when its page is left, with `leavereview`, and a list that takes two minutes is given up.
+
+### Testing it
+
+`Build.ps1 -Test` also builds `tests/VicerpfStub.cs`, which answers in vicerpf's place with the same words, exit codes and JSON, on a made-up mods folder. The tests need neither the game nor the network:
+
+```powershell
+dist\AppTests.exe Rebuilding FetchingVicerpf
+```
+
+A test tells it how to answer with the name of the mod, or with a word in `says.txt`: it can fail, stop halfway or find a file in use. The page's side is in `tests/ui/check.cjs` and in the gallery's states that start with `game-`, `review-game` and `say-game`.
+
+What the stub can't tell you is whether the real vicerpf still answers that way. After changing `src/Vicerpf.cs`, try it with the real one and a copy of a mods folder: add a mod, switch it off and on, remove it, and cancel one halfway.
+
+### A newer vicerpf
+
+There's nothing to do for one. Players get the newest release when they add a mod, switch one on or rebuild, and the app has no version to update. If it starts to use something that's new in vicerpf, raise `Least` in `src/Vicerpf.cs` to the version that has it. An older copy on a player's PC then counts as none, and the app gets the newer one.
+
+What the app relies on in vicerpf's releases, so look here first if a new one doesn't work:
+
+- the tags are `v` and three numbers, in `0x000NULL/vicerpf` and in `0x000NULL/vicerpf-modloader`;
+- `vicerpf-v<version>-windows-x64.zip` has a folder of that name with `vicerpf.exe`, `LICENSE` and `THIRD_PARTY_NOTICES.md`, and `SHA256SUMS` is beside it;
+- the mod loader is `vicerpf_mods.dll`, with `vicerpf_mods.dll.sha256`;
+- the commands, JSON names and exit codes above;
+- the words of five lines that have no JSON yet: a change that isn't finished, mods built for another version of the game, a mod made for another version, an old archive that's still open, and those about the mod loader. If vicerpf changes one of them, the app can say the wrong thing or refuse a mod. Look for `Regex`, `StartsWith` and `Contains` in `src/Vicerpf.cs`.
+
+### Another emulator
+
+It has to load `.dll` files from its mods folder. If its settings don't say where the game is, the player is asked. Try the mod loader in the game first. Then add its name to `GameBuilds` in `src/GameMods.cs`, and to `Works` in `src/Vicerpf.cs`, where a build that only loads mods from some version on can be checked too. The names are also in the message in `GameMods.cs`, in `ui/app.js`, and in the [guide](GUIDE.md#game-mods).
+
 ## The gallery
 
 Every part of the interface in each of its states (normal, pointed at, pressed, keyboard, off), and over 150 states of its screens, on one page. It's made from the app's own files on sample data, so it can't drift from the app. None of it goes into the EXE.
@@ -82,7 +135,7 @@ node tools/release.cjs
 
 | Script | Makes, in `docs/` |
 | --- | --- |
-| `tools/readme.cjs` | `header.webp`, `header-still.webp` (for people who turned animations off), `social.png` (the repository's link preview), the guide's pages and the buttons |
+| `tools/readme.cjs` | `header.webp`, `header-still.webp` (for people who turned animations off), `social.png` (the repository's link preview), the guide's pages, game mods step by step, and the buttons |
 | `tools/release.cjs` | `release.webp` and `release-still.webp`, on top of the release |
 
 Both use `tools/film.cjs`. To look at a few moments first, name the seconds: `node tools/readme.cjs 0.9 4.5` puts them in `dist\film`. `node tools/readme.cjs pages` makes only the guide's. There's never a picture of the game in them.

@@ -17,7 +17,7 @@ The app is part of Kerosene. It looks like the menu and kerosene.gg, only louder
 
 - **The rail** on the left has the logo, six pages and the Ko-fi card. The page you're on has a 4 px accent bar on its left edge, as the selected row has in the game's menu. A number beside Emulators says how many can be updated.
 - **The bar** at the bottom is on every page. On the left it says what's going on, on the right is the big button.
-- **The big button is the next step**, chosen from what's there: Install Kerosene, Update Kerosene, Play, or Review with mods picked. While files are written it's the progress bar, and while the game runs it's the clock.
+- **The big button is the next step**, chosen from what's there: Install Kerosene, Update Kerosene, Play, or Review with mods picked. While files are written or vicerpf downloads it's the progress bar, and while the game runs it's the clock.
 - **At most two buttons in the bar.** The one beside it is the other thing people come for, usually Play or Cancel.
 - **Two kinds of page.** Home, Play, progress and results have the fire behind one big title. All others are plain: a title, then rows on a quiet background.
 - **Small windows.** Under 860 px wide the rail becomes a row on top, and under 560 px the bar gets two lines. With large text in a low window, the bar keeps only its buttons. Nothing ever scrolls sideways.
@@ -108,11 +108,13 @@ Outside the fire, things move only to answer you or to show progress.
 | Colour under the pointer, a switch | 0.12 s |
 | A new page slides in 8 px, a short message | 0.16 s |
 | Progress catches up | 0.2 s |
+| A piece moves along the big button while nobody has a number | 1.4 s |
 | The fire steps back for a plain page | 0.35 s |
 
 - **Nothing waits for an animation.** A page can be used from its first moment.
 - **Only a new page slides in.** One that updates itself stays put, with the scroll and the focus where they were.
-- **Nothing loops**, except the check icon while it's checking, and the Ko-fi card's flame under the pointer.
+- **A percentage is always a real one**: bytes, files, or what vicerpf says. Without one, the button says Working and the words beside it name the step.
+- **Nothing loops**, except the check icon while it's checking, the piece on the big button, and the Ko-fi card's flame under the pointer.
 - Only place, size, colour and see-through change, never the layout.
 - **With animations off in Windows**, or the background on Still or Off, all of this stops too. Everything still says what it does in words.
 
@@ -123,7 +125,7 @@ Outside the fire, things move only to answer you or to show progress.
 - **One word per thing.**
   - *Kerosene Installer* is the app's name, *the app* in sentences. It does more than install, and the words around the name say so. *Launcher* only ever means an emulator's own.
   - *Emulator* is a place Kerosene can go.
-  - *Addon* and *theme*, and *mod* for both.
+  - *Addon* and *theme*, and *mod* for both. A *game mod* changes the game's own archives, and is always called that.
   - *Backup* for anything that can be restored, *saves* for the player's progress.
 - **No filler.** No "Welcome", "seamless", "you're good to go" or "Oops".
 - **Errors say what happened, whether anything changed, and what to do next.**
@@ -191,6 +193,14 @@ One page called "Saves", with two tabs. **Game progress** is the player's own sa
 - **Removed like any other mod.** Your own and the Workshop's go on the same review, which names each one and says which are yours. Every file is backed up first, and Saves puts them back.
 - **What an addon saved stays.** As in Kerosene's own menu, its settings and files are only removed when that box is ticked. The box shows how much is there and in which folders.
 - **No broken start.** If Kerosene starts in a theme that goes, it starts in Vice Violet instead, and the review says so. It also says when another addon needs one that goes.
+
+## Game mods
+
+- **On the Mods page, not one of its own.** Files are dropped there already, and it's where players look for a mod. The section only shows on builds that can load them.
+- **vicerpf is its own program, and the page says so.** It never comes with the app, and the first download is only made when asked. Later the newest one is fetched when a mod is added, switched on or rebuilt, and the review says so.
+- **A review for each one.** They don't go on the list with addons and themes, because undoing works differently: vicerpf puts its own part back, and there's no backup of archives that can be 28 GB. The review says that instead of promising a backup. If you choose another emulator while the app is still reading the file, it asks before it opens the review there.
+- **Buttons, not switches, for on and off.** Every change builds archives again, so it gets a review and progress like any other task.
+- **Problems are said where the mods are listed:** two that change the same file, a game that was updated, a mod loader that's gone, and a change that isn't finished.
 
 ## Keyboard and controller
 

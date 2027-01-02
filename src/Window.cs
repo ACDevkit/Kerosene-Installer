@@ -335,7 +335,12 @@ namespace KeroseneSetup
             s.IsNonClientRegionSupportEnabled = true;  // the page's title bar drags the window
             web.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
             web.WebResourceRequested += Serve;
-            web.NavigationStarting += (o, e) => e.Cancel = e.Uri != Origin + "/";
+            web.NavigationStarting += (o, e) =>
+            {
+                e.Cancel = e.Uri != Origin + "/";
+                if (!e.Cancel)
+                    bridge.LeaveReview();  // also when the page starts again after a crash
+            };
             web.FrameNavigationStarting += (o, e) => e.Cancel = true;
             web.NewWindowRequested += (o, e) => e.Handled = true;
             web.DownloadStarting += (o, e) => e.Cancel = true;
@@ -439,9 +444,14 @@ namespace KeroseneSetup
                     string program = Program();
                     data = program == null ? null : await Task.Run(() => bridge.Choose(m, program));
                 }
+                else if ((string)ask == "gamefolder")
+                {
+                    string folder = Picker.Folder(Handle, "Choose the folder your game is in", "Choose folder");
+                    data = folder == null ? null : await Task.Run(() => bridge.ChooseGame(m, folder));
+                }
                 else if ((string)ask == "own" || (string)ask == "ownfiles" || (string)ask == "ownfolder")
                 {
-                    var paths = brought ?? ((string)ask == "ownfiles" ? OwnFiles() : new[] { Picker.Folder(Handle, "Choose the folder of an addon or theme", "Choose folder") }.Where(p => p != null).ToList());
+                    var paths = brought ?? ((string)ask == "ownfiles" ? OwnFiles() : new[] { Picker.Folder(Handle, "Choose the folder of an addon, a theme or a game mod", "Choose folder") }.Where(p => p != null).ToList());
                     data = paths.Count == 0 ? null : await Task.Run(() => bridge.Bring(m, paths));
                 }
                 else if ((string)ask == "copylog")
@@ -473,7 +483,7 @@ namespace KeroseneSetup
 
         List<string> OwnFiles()
         {
-            using (var d = new OpenFileDialog { Title = "Choose addons or themes", Filter = "Addons and themes|*.zip;*.asi;*.ini", Multiselect = true, CheckFileExists = true, RestoreDirectory = true })
+            using (var d = new OpenFileDialog { Title = "Choose addons, themes or a game mod", Filter = "Addons, themes and game mods|*.zip;*.asi;*.ini", Multiselect = true, CheckFileExists = true, RestoreDirectory = true })
                 return d.ShowDialog(this) == DialogResult.OK ? d.FileNames.ToList() : new List<string>();
         }
 
@@ -483,11 +493,12 @@ namespace KeroseneSetup
                 controller.CoreWebView2.PostWebMessageAsJson(new JavaScriptSerializer { MaxJsonLength = 16 << 20 }.Serialize(what));
         }
 
-        // Comes from the thread that writes the files, and never makes it wait. At most 30 a second, and always the last.
+        // Comes from the thread that writes the files, and never makes it wait. At most 30 a second, and always the last
+        // and every step without a number.
         readonly Stopwatch since = Stopwatch.StartNew();
         void Progress(int percent, string file)
         {
-            if (percent < 100 && since.ElapsedMilliseconds < 33)
+            if (percent < 100 && percent != Bridge.Uncounted && since.ElapsedMilliseconds < 33)
                 return;
             since.Restart();
             BeginInvoke(new Action(() => Tell(new { progress = new object[] { percent, file } })));
@@ -500,7 +511,10 @@ namespace KeroseneSetup
         {
             base.OnFormClosing(e);
             if (!bridge.Busy)
+            {
+                bridge.LeaveReview();
                 return;
+            }
             e.Cancel = true;
             if (controller != null && e.CloseReason == CloseReason.UserClosing && !bridge.Renewing)
             {

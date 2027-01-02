@@ -30,6 +30,7 @@
 - **[Installs and updates](docs/GUIDE.md#install-and-update)** Kerosene and ViceHook, on one emulator or all of them. It repairs and uninstalls too.
 - **[Starts your game](docs/GUIDE.md#play)**, or opens your emulator's own launcher, and counts the time you play.
 - **[Adds mods](docs/GUIDE.md#mods)** from the [Workshop](https://kerosene.gg/workshop/) or your own files. Switch addons on and off, and pick the theme Kerosene starts in.
+- **[Adds game mods](docs/GAME-MODS.md)** too, which change the game itself, like its textures, sounds or map. [vicerpf](https://github.com/0x000NULL/vicerpf) builds them in, and the game's own files stay as they are.
 - **[Backs up your saves](docs/GUIDE.md#saves)** and restores them.
 - **[Undoes its own work](docs/GUIDE.md#kerosene-backups).** You see every change before it's made, and every file it replaces is backed up.
 - **[Works your way](docs/GUIDE.md#settings):** mouse, keyboard or controller, text up to 200%, and a living background you can calm down or turn off.
@@ -41,6 +42,7 @@ Windows 10 or 11 (x64). No administrator rights, no telemetry. On Linux, use [Ke
 | | |
 | --- | --- |
 | [Guide](docs/GUIDE.md) | Everything the app does, page by page |
+| [Game mods](docs/GAME-MODS.md) | Adding one step by step, and what each message means |
 | [Changelog](CHANGELOG.md) | What's new in each version |
 | [Emulators](docs/BUILDS.md) | Which ones it knows, and how it starts them |
 | [Developing](docs/DEVELOPING.md), [design](docs/DESIGN.md) | Build it yourself, and how it looks and why |

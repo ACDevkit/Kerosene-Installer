@@ -16,6 +16,7 @@ const planned=()=>till(()=>S.task&&S.task.plan&&S.task.plan!=='busy');
 const shelf=async i=>{go('mods');await till(()=>S.catalog);S.tab=i||0;draw()};
 const pointed=async()=>{go('saves');await till(()=>S.saves);await nap(150)};
 const game=(stage,more)=>{go('play');playing({uid:cur().uid,stage,...more})};
+const gamezip=async i=>{if(i)DO.choose(i);await shelf();dropped([{name:'Game mod.zip'}]);await till(()=>S.task);await planned()};
 const task=async(mode,ids,more)=>{start(mode,ids,more);await planned()};
 const writing=async(mode,ids,p,at,more)=>{await task(mode,ids,more);Object.assign(S.task,{stage:'run',p,at,file:S.emus[ids[0]].mods+'\\Kerosene.asi'});flame.level=.45+p*.75;draw(true)};
 const over=async(mode,ids,x,more)=>{await task(mode,ids,more);ended(S.task,{done:false,cancelled:false,error:null,stuck:[],backup:true,...x})};

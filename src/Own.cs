@@ -22,6 +22,7 @@ namespace KeroseneSetup
         }
 
         readonly List<Held> held = new List<Held>();
+        GameFile game;  // the last mod for vicerpf, which goes in on its own and never on the list
         int count;
 
         // keep: those still on the page's list. The others are let go.
@@ -31,9 +32,18 @@ namespace KeroseneSetup
             held.RemoveAll(h => !keep.Contains(h.Id));
             var added = new List<Held>();
             var refused = new List<object>();
+            GameFile mod = null;
             foreach (string path in paths)
                 try
                 {
+                    var one = GameFile.Open(path);
+                    if (one != null)
+                    {
+                        Files.Require(mod == null, "Game mods go in one at a time. Add this one after " + (mod == null ? "" : mod.Name) + ".");
+                        one.Id = "game:" + ++count;
+                        mod = game = one;
+                        continue;
+                    }
                     var h = Read(path);
                     var rest = held.Where(o => !Files.CI.Equals(o.Path, h.Path)).ToList();
                     var same = rest.FirstOrDefault(o => o.Item is Addon == h.Item is Addon && Files.CI.Equals(o.Main, h.Main));
@@ -53,8 +63,14 @@ namespace KeroseneSetup
                     SetupLog.Failure("own.read", e);
                     refused.Add(new { name = Name(path), why = e.Message });
                 }
-            SetupLog.Write("own.read added=" + added.Count + " refused=" + refused.Count);
-            return new { added = added.Select(Say).ToArray(), refused };
+            SetupLog.Write("own.read added=" + added.Count + " game=" + (mod == null ? 0 : 1) + " refused=" + refused.Count);
+            return new { added = added.Select(Say).ToArray(), refused, game = mod == null ? null : new { id = mod.Id, name = mod.Name, version = mod.Version, from = Name(mod.Path) } };
+        }
+
+        internal GameFile Game(string id)
+        {
+            Files.Require(game != null && game.Id == id, "That mod isn’t on the list any more. Add it again.");
+            return game;
         }
 
         static string Name(string path)

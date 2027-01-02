@@ -20,7 +20,7 @@ Download `Kerosene-Installer.exe` from [the latest release](https://github.com/A
 Get-FileHash .\Kerosene-Installer.exe
 ```
 
-**What it connects to.** GitHub, for the latest Kerosene, ViceHook and Kerosene Installer. kerosene.gg, when you open Mods. It sends nothing about you or your PC beyond the request itself, and has no telemetry. Links, such as Discord or Ko-fi, open in your browser, and only when you press them.
+**What it connects to.** GitHub, for the latest Kerosene, ViceHook and Kerosene Installer. kerosene.gg, when you open Mods. GitHub again for [vicerpf](https://github.com/0x000NULL/vicerpf), only for game mods: when you press Get vicerpf, and when you add one, switch one on or rebuild them. It sends nothing about you or your PC beyond the request itself, and has no telemetry. Links, such as Discord or Ko-fi, open in your browser, and only when you press them.
 
 ## Your emulators
 
@@ -157,6 +157,19 @@ Every file is checked before it's listed, and that checked copy is what's instal
 
 **Addons are programs** that run inside the game with your Windows account's access. The app shows each one's SHA-256 and asks whether you trust it. It can't tell you if an addon is safe, and it never runs one.
 
+### Game mods
+
+These change the game itself, like its textures, sounds or map. They're ZIPs or folders with a `vicerpf-mod.json` in them, and they're listed under **Installed**. The section shows on LarpCity, VODKA, VIctory, VIctory-NVIDIA, Foxhound and Ocean Drive, and on a LARP that's new enough to load mods. The mod loader has run in the game on LarpCity, VODKA and VIctory-NVIDIA so far, so please report it if one doesn't load on the others.
+
+- **Add one** by dropping it on the window, or with **Add a game mod**. They go in one at a time, each with its own review. [Adding game mods](GAME-MODS.md) goes through it step by step.
+- **vicerpf does the work.** It's a separate free program. The app asks before it downloads it from GitHub the first time. After that, adding a mod, switching one on and rebuilding get the newest one first, and the review says so. Each download is checked against the release's checksums. It's kept in `%LOCALAPPDATA%\Kerosene\Setup\vicerpf`.
+- **The game's own files never change.** vicerpf builds changed copies of the game's archives in the emulator's mods folder, and its mod loader, `vicerpf_mods.dll`, gives them to the game. Some archives are many gigabytes, so this can take a few minutes and needs the space.
+- **It needs to know where your game is.** The app reads that from the emulator's own settings. If it isn't set there, choose the folder on this page.
+- **Switch one off, or remove it.** Removing the last one takes the mod loader out too, unless you have files of your own for it in the `rpf` or `loose` folder.
+- **Rebuild them** after the game was updated. The page says when that's needed. If an old archive was open when its mod went, **Clean up** there deletes it.
+
+**Saves > Kerosene backups** doesn't cover game mods, because their archives are too big to copy each time. If adding one fails or you cancel, vicerpf puts back what it changed, and the app tells you if it can't. If it was done already, the app says so. To go back to an older version of a mod, add its ZIP again.
+
 ## Saves
 
 ![Saves: backups of your game progress](guide-saves.webp)
@@ -218,6 +231,7 @@ The app shows the right names for PlayStation and Nintendo controllers too. It w
 - **Kerosene doesn't open in the game:** use **Repair Kerosene** on the emulator's page, then check the menu key there. Kerosene's [install guides](https://github.com/ACDevkit/Kerosene/tree/main/release) cover special cases.
 - **A file is in use:** close the game and the emulator's launcher, and try again. The app waits a few seconds for antivirus scanners by itself.
 - **The power went out while it was writing:** use **Repair Kerosene**, or restore the last one under **Saves > Kerosene backups**.
+- **A game mod doesn't show in the game:** look under **Mods > Installed** first. It says when the mod loader is gone, when the game was updated, and when two mods change the same file. [Adding game mods](GAME-MODS.md#when-it-says-something) has every message and what to do.
 - **Report a problem:** open **Settings > Help and about > Log** and press **Copy the log**, then [open an issue](https://github.com/ACDevkit/Kerosene-Installer/issues). The log has only short codes and times, no names, folders or messages. It's never uploaded, and older ones are in `%LOCALAPPDATA%\Kerosene\Setup\Logs`.
 
 The folder is still called `Setup`, the app's first name, so backups and logs from earlier versions keep working.
