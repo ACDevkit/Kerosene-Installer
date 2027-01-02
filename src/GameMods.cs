@@ -179,7 +179,7 @@ namespace KeroseneSetup
         object GetVicerpf(Dictionary<string, object> m)
         {
             Files.Require(TakesGameMods(One(m)), "Game mods don’t work there yet.");
-            Rpf.Fetch();
+            Rpf.Fetch(Fetched);
             return GameMods(m);
         }
 
@@ -239,7 +239,7 @@ namespace KeroseneSetup
             SetupLog.Write("review.start mode=game-" + what);
 
             // Taking something away has to work without GitHub, and with the vicerpf that put it there.
-            string news = what == "add" || what == "on" || what == "rebuild" ? Rpf.Fetch() : null;
+            string news = what == "add" || what == "on" || what == "rebuild" ? Rpf.Fetch(Fetched) : null;
             var list = Rpf.Ready(t, game, cancel);
             var now = new GameTask { What = what, Name = name, Game = game, Mods = Now(t, list) };
             List<GameWrite> writes = null;
@@ -315,6 +315,8 @@ namespace KeroseneSetup
         }
 
         // The mod loader first, as that's quick to put back, then vicerpf, which does all of its part or nothing.
+        // vicerpf only counts while it writes an archive, and a small mod is in before it says anything. So the page hears each
+        // step by name, and a number when there is one.
         object WriteGame(Target t, Batch batch, CancellationToken cancel)
         {
             var now = task;
@@ -322,17 +324,23 @@ namespace KeroseneSetup
             var said = new List<string>();
             bool placed = false;
             Action<int, string> status = (percent, archive) => Progress(percent, archive);
+            Action<string> step = name => Progress(Uncounted, name);
             SetupLog.Write("install.start mode=game-" + now.What + " changes=" + batch.Changes.Count);
             try
             {
+                step("check");
                 t.CheckClosed();
                 Files.Require(now.Path == null || GameFile.Stamp(now.Path) == now.Stamp, "The mod changed since you looked it over. Review it again.");
                 Files.Require(Now(t, Rpf.Ready(t, now.Game, cancel)) == now.Mods, "The game mods there changed since you looked this over. Review it again.");
+                if (batch.Changes.Count > 0)
+                    step("loader");
                 batch.Commit((percent, file) => {}, cancel);
                 placed = true;
+                step("build");
                 said = now.What == "add" ? Rpf.Add(t, now.Game, now.Path, now.Anyway, status, cancel)
                      : now.What == "remove" ? Rpf.Remove(t, now.Game, now.Name, status, cancel)
                      : now.What == "rebuild" ? Rpf.Rebuild(t, now.Game, status, cancel) : Rpf.Turn(t, now.Game, now.Name, now.What == "on", status, cancel);
+                step("finish");
                 if (now.What == "remove" && batch.Changes.Count > 0 && OwnGameFiles(t, Try(() => Rpf.List(t, now.Game).Leftovers) ?? new List<string>()))
                 {
                     Back(batch, c => true);

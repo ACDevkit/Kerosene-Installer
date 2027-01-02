@@ -488,11 +488,12 @@ namespace KeroseneSetup
                 controller.CoreWebView2.PostWebMessageAsJson(new JavaScriptSerializer { MaxJsonLength = 16 << 20 }.Serialize(what));
         }
 
-        // Comes from the thread that writes the files, and never makes it wait. At most 30 a second, and always the last.
+        // Comes from the thread that writes the files, and never makes it wait. At most 30 a second, and always the last
+        // and every step without a number.
         readonly Stopwatch since = Stopwatch.StartNew();
         void Progress(int percent, string file)
         {
-            if (percent < 100 && since.ElapsedMilliseconds < 33)
+            if (percent < 100 && percent != Bridge.Uncounted && since.ElapsedMilliseconds < 33)
                 return;
             since.Restart();
             BeginInvoke(new Action(() => Tell(new { progress = new object[] { percent, file } })));

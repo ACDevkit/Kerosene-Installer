@@ -17,7 +17,7 @@ The app is part of Kerosene. It looks like the menu and kerosene.gg, only louder
 
 - **The rail** on the left has the logo, six pages and the Ko-fi card. The page you're on has a 4 px accent bar on its left edge, as the selected row has in the game's menu. A number beside Emulators says how many can be updated.
 - **The bar** at the bottom is on every page. On the left it says what's going on, on the right is the big button.
-- **The big button is the next step**, chosen from what's there: Install Kerosene, Update Kerosene, Play, or Review with mods picked. While files are written it's the progress bar, and while the game runs it's the clock.
+- **The big button is the next step**, chosen from what's there: Install Kerosene, Update Kerosene, Play, or Review with mods picked. While files are written or vicerpf downloads it's the progress bar, and while the game runs it's the clock.
 - **At most two buttons in the bar.** The one beside it is the other thing people come for, usually Play or Cancel.
 - **Two kinds of page.** Home, Play, progress and results have the fire behind one big title. All others are plain: a title, then rows on a quiet background.
 - **Small windows.** Under 860 px wide the rail becomes a row on top, and under 560 px the bar gets two lines. With large text in a low window, the bar keeps only its buttons. Nothing ever scrolls sideways.
@@ -108,11 +108,13 @@ Outside the fire, things move only to answer you or to show progress.
 | Colour under the pointer, a switch | 0.12 s |
 | A new page slides in 8 px, a short message | 0.16 s |
 | Progress catches up | 0.2 s |
+| A piece moves along the big button while nobody has a number | 1.4 s |
 | The fire steps back for a plain page | 0.35 s |
 
 - **Nothing waits for an animation.** A page can be used from its first moment.
 - **Only a new page slides in.** One that updates itself stays put, with the scroll and the focus where they were.
-- **Nothing loops**, except the check icon while it's checking, and the Ko-fi card's flame under the pointer.
+- **A percentage is always a real one**: bytes, files, or what vicerpf says. Without one, the button says Working and the words beside it name the step.
+- **Nothing loops**, except the check icon while it's checking, the piece on the big button, and the Ko-fi card's flame under the pointer.
 - Only place, size, colour and see-through change, never the layout.
 - **With animations off in Windows**, or the background on Still or Off, all of this stops too. Everything still says what it does in words.
 

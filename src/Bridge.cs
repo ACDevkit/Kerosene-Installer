@@ -39,14 +39,16 @@ namespace KeroseneSetup
         readonly Playtime played;
         internal Action<object> Playing = state => {};
 
-        // How much of the app's own update is here.
+        // How much of the app's own update is here, or of vicerpf.
         internal Action<int> Fetched = percent => {};
 
         // The builds so far, from the search through the drives.
         internal Action<object> Found = emulators => {};
 
-        // Percent and the file being written, from the thread that writes.
+        // Percent and the file being written, from the thread that writes. Uncounted is a step that nobody has a number for, and
+        // then its name comes in place of the file.
         internal Action<int, string> Progress = (percent, file) => {};
+        internal const int Uncounted = -1;
 
         internal Bridge(Discovery on = null)
         {

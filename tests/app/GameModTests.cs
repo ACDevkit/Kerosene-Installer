@@ -28,20 +28,26 @@ namespace KeroseneSetup
             if (away)
                 throw new WebException("The remote name could not be resolved");
             var parts = address.Split('/');
-            lock (rpf) return rpf[parts[Array.IndexOf(parts, "0x000NULL") + 1] + "/" + parts.Last()];
+            byte[] b;
+            lock (rpf) b = rpf[parts[Array.IndexOf(parts, "0x000NULL") + 1] + "/" + parts.Last()];
+            return Files.Read(new MemoryStream(b), b.Length, Release.Heard, b.Length);
         }
 
         static void Publish(string tag, string loader)
         {
             var ms = new MemoryStream();
             using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, true))
+            {
                 foreach (var f in new Dictionary<string, byte[]> { { "vicerpf.exe", File.ReadAllBytes(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "VicerpfStub.exe")) },
                                                                    { "LICENSE", Files.Utf8.GetBytes("MIT") }, { "THIRD_PARTY_NOTICES.md", Files.Utf8.GetBytes("others") } })
                     using (var s = zip.CreateEntry("vicerpf-v" + tag + "-windows-x64/" + f.Key).Open()) s.Write(f.Value, 0, f.Value.Length);
+                // Something of a size, so there's a download to follow.
+                using (var s = zip.CreateEntry("more", CompressionLevel.NoCompression).Open()) s.Write(new byte[2 << 20], 0, 2 << 20);
+            }
             string name = "vicerpf-v" + tag + "-windows-x64.zip";
             byte[] tool = ms.ToArray(), dll = Files.Utf8.GetBytes("MZ made-up mod loader " + loader);
             Func<string, string, byte[], byte[]> meta = (v, file, b) =>
-                Files.Utf8.GetBytes("{\"tag_name\":\"v" + v + "\",\"assets\":[{\"name\":\"" + file + "\",\"digest\":\"sha256:" + Files.Hash(b) + "\"}]}");
+                Files.Utf8.GetBytes("{\"tag_name\":\"v" + v + "\",\"assets\":[{\"name\":\"" + file + "\",\"digest\":\"sha256:" + Files.Hash(b) + "\",\"size\":" + b.Length + "}]}");
             lock (rpf)
             {
                 rpf["vicerpf/latest"] = meta(tag, name, tool);
@@ -122,13 +128,30 @@ namespace KeroseneSetup
                 Is((string)look["name"] == "First mod" && (string)look["version"] == "1.0" && !(bool)look["listed"] && lines(look["changes"]) == "Add " + loader && lines(look["notes"]).Contains("rebuilds the game archives") &&
                        lines(look["notes"]).Contains(Path.Combine(pc.At, "The Game")) && L(look["warnings"]).Length == 0,
                    "the review names what it knows: " + lines(look["changes"]) + lines(look["notes"]));
+                // All that the page's bar gets. With only 0 and 100 the player sees nothing happen.
                 var seen = new List<string>();
                 pc.Bridge.Progress = (p, f) => seen.Add(p + " " + f);
+                Action<string, string> hears = (what, all) =>
+                {
+                    Is(String.Join(",", seen) == all, what + " tells the page each step: " + String.Join(",", seen));
+                    seen.Clear();
+                };
                 var done = pc.Commit(look);
                 Is((bool)done["done"] && L(done["said"]).Length == 0 && File.ReadAllText(archive) == "built from First mod|1.0" && Files.Utf8.GetString(File.ReadAllBytes(loader)).EndsWith("0.2.10"), "it's added, with the mod loader: " + done["error"]);
-                Is(String.Join(",", seen) == "40 common.rpf,91 common.rpf,100 ", "the page is told how far it is: " + String.Join(",", seen));
+                hears("adding one", "-1 check,-1 loader,-1 build,-1 finish,100 ");
                 Is(list() == "First mod 1.0" && (string)pc.Ask("gamemods", on)["loader"] == "", "and it's listed");
                 Is(pc.Refused("commit", "{\"plan\":" + look["plan"] + "}") != null, "a review counts once");
+
+                works(pc.Ask("review", ask("off", named("First mod"))));
+                hears("switching it off", "-1 check,-1 build,-1 finish,100 ");
+                works(pc.Ask("review", ask("on", named("First mod"))));
+                hears("switching it on", "-1 check,-1 build,-1 finish,100 ");
+                works(pc.Ask("review", ask("rebuild", "")));
+                hears("a rebuild", "-1 check,-1 build,-1 finish,100 ");
+                works(add(ModZip(pc, "Counts")));
+                hears("a mod that vicerpf counts for", "-1 check,-1 build,40 common.rpf,91 common.rpf,-1 finish,100 ");
+                works(pc.Ask("review", ask("remove", named("Counts"))));
+                hears("removing it", "-1 check,-1 build,-1 finish,100 ");
 
                 // Its update, another one, and what they say.
                 look = add(ModZip(pc, "First mod", "1.1"));
@@ -615,9 +638,14 @@ namespace KeroseneSetup
                 refuses("one that's too old for the app", "needs vicerpf 0.18.0", () => Publish("0.17.0", "0.2.8"));
 
                 Publish("0.18.0", "0.2.10");
+                var heard = new List<int>();
+                pc.Bridge.Fetched = p => heard.Add(p);
                 Is((string)pc.Ask("gameget", on)["here"] == "0.18.0", "the right one is taken");
+                Is(heard.SequenceEqual(heard.Distinct().OrderBy(p => p)) && heard.Last() == 100 && heard.Count(p => p > 0 && p < 100) > 20, "the page is told how much of it is here: " + String.Join(",", heard));
+                heard.Clear();
                 lock (tried) tried.Clear();
                 pc.Ask("gameget", on);
+                Is(heard.Count == 0, "and nothing when nothing is downloaded");
                 lock (tried) Is(!tried.Any(a => a.EndsWith(".zip") || a.EndsWith(".dll")), "and not downloaded again");
                 Publish("0.18.0", "0.2.11");
                 pc.Ask("gameget", on);

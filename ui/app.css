@@ -105,6 +105,7 @@ kbd{font:400 13px/20px var(--m);border:1.5px solid;border-bottom-width:3px;borde
 .slab:focus-visible{outline:3px solid var(--on);outline-offset:-7px}
 .slab.long{font-size:27px;padding:0 12px}.slab.busy{background:var(--raised);color:var(--text)}
 .slab i{position:absolute;inset:0;background:var(--brand);transform-origin:0 0;transform:scaleX(var(--p,0));display:none}.slab.busy i{display:block;transition:transform .2s linear}
+.slab.free i{animation:along 1.4s ease-in-out infinite}@keyframes along{from{transform:translateX(-35%) scaleX(.35)}to{transform:translateX(100%) scaleX(.35)}}
 .slab.waits{background:var(--hover);color:var(--text)}#bar .st .wn{color:var(--warn)}
 .slab.busy em{text-shadow:0 0 6px #0d0918,0 0 2px #0d0918}
 .slab em{font-style:normal;position:relative}.slab.live{background:var(--raised);color:var(--good)}

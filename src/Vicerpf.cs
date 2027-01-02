@@ -19,6 +19,9 @@ namespace KeroseneSetup
         const string Tool = "0x000NULL/vicerpf", Loader = "0x000NULL/vicerpf-modloader";
         public readonly string Tag, LoaderTag;
         readonly Release.Meta tool, loader;
+        Action<int> heard = percent => {};
+        long got, all;
+        int last = -1;
 
         VicerpfRelease(Release.Meta forTool, Release.Meta forLoader)
         {
@@ -42,12 +45,35 @@ namespace KeroseneSetup
             return found;
         }
 
+        // Who hears how much is here, in percent of what will be downloaded: the mod loader, and the program when that's newer.
+        // GitHub says how big they are. 100 comes when the last byte is here, or when it goes wrong.
+        public void Follow(Action<int> who, bool program)
+        {
+            heard = who;
+            all = Size(loader, Vicerpf.LoaderFile) + (program ? Size(tool, Zip) : 0);
+        }
+
+        public void Over()
+        {
+            if (last >= 0 && last < 100)
+                heard(last = 100);
+        }
+
+        static long Size(Release.Meta meta, string name)
+        {
+            return meta.assets.Where(a => a.name == name).Sum(a => a.size);
+        }
+
+        string Zip
+        {
+            get { return "vicerpf-v" + Tag + "-windows-x64.zip"; }
+        }
+
         // vicerpf.exe with its licence and notices, by file name.
         public Dictionary<string, byte[]> Program()
         {
-            string name = "vicerpf-v" + Tag + "-windows-x64.zip";
             var files = new Dictionary<string, byte[]>(Files.CI);
-            using (var zip = new ZipArchive(new MemoryStream(Download(Tool, tool, name, "SHA256SUMS")), ZipArchiveMode.Read))
+            using (var zip = new ZipArchive(new MemoryStream(Download(Tool, tool, Zip, "SHA256SUMS")), ZipArchiveMode.Read))
                 foreach (string file in new[] { Vicerpf.Exe, "LICENSE", "THIRD_PARTY_NOTICES.md" })
                 {
                     var entry = zip.GetEntry("vicerpf-v" + Tag + "-windows-x64/" + file);
@@ -79,10 +105,25 @@ namespace KeroseneSetup
             return line.Groups[1].Value.ToLowerInvariant();
         }
 
-        static byte[] Download(string repo, Release.Meta meta, string name, string sums)
+        byte[] Download(string repo, Release.Meta meta, string name, string sums)
         {
             string sum = Sum(repo, meta, name, sums);
-            var bytes = Release.Fetch(Url(repo, meta, name), 64 * 1024 * 1024);
+            byte[] bytes;
+            Release.Heard = (now, size) =>
+            {
+                int percent = all > 0 ? (int)Math.Min(99, (got + now) * 100 / all) : -1;
+                if (percent > last)
+                    heard(last = percent);
+            };
+            try
+            {
+                bytes = Release.Fetch(Url(repo, meta, name), 64 * 1024 * 1024);
+            }
+            finally
+            {
+                Release.Heard = null;
+            }
+            got += bytes.Length;
             Files.Require(Files.Hash(bytes) == sum, "vicerpf’s download doesn’t match its checksum. Nothing was changed.");
             return bytes;
         }
@@ -240,19 +281,22 @@ namespace KeroseneSetup
         }
 
         // Puts the latest vicerpf and mod loader in the app's own folder. When that doesn't work, the copy that's here does,
-        // as it was checked when it came. Answers with what the player should know of it, or null.
-        public string Fetch()
+        // as it was checked when it came. Answers with what the player should know of it, or null. heard: percent downloaded.
+        public string Fetch(Action<int> heard)
         {
             string had = Version;
+            VicerpfRelease latest = null;
             try
             {
-                var latest = VicerpfRelease.Latest();
+                latest = VicerpfRelease.Latest();
                 string hash = latest.LoaderHash;
                 if (had == null || new Version(latest.Tag) > new Version(had))
                 {
                     Files.Require(new Version(latest.Tag) >= new Version(Least), "This app needs vicerpf " + Least + " or newer, and that isn’t out yet.");
+                    latest.Follow(heard, true);
                     var files = latest.Program();
                     files.Add(LoaderFile, latest.LoaderBytes());
+                    latest.Over();
                     Remember(hash);
                     Keep(latest.Tag, files);
                     SetupLog.Write("vicerpf.fetched version=" + latest.Tag + " loader=" + latest.LoaderTag);
@@ -262,6 +306,7 @@ namespace KeroseneSetup
                 if (there == hash)
                     return null;
                 Remember(hash);
+                latest.Follow(heard, false);
                 Batch.Replace(Kept, latest.LoaderBytes(), there);
                 SetupLog.Write("vicerpf.fetched loader=" + latest.LoaderTag);
                 return "The mod loader was updated to " + latest.LoaderTag + " first.";
@@ -274,6 +319,11 @@ namespace KeroseneSetup
                 if (e is WebException)
                     throw new IOException("vicerpf couldn’t be downloaded. Check your connection. Nothing was changed.\n" + e.Message, e);
                 throw;
+            }
+            finally
+            {
+                if (latest != null)
+                    latest.Over();
             }
         }
 

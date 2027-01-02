@@ -67,9 +67,9 @@ async function parts(){
  const low=one(new Raw(SHELL.tip),'','In a low window');low.firstChild.className='mid';s.lastChild.append(low);
 
  s=section('bar-states','Kerosene’s bar','Its looks. The screens further down show its words for each situation.');
- const bar=(title,sub,main,cls,p,side,off)=>{const d=el('div','',new Raw(SHELL.bar)),b=d.querySelector('#slab'),g=d.querySelector('#go');d.querySelector('#bt').textContent=title;d.querySelector('#bs').textContent=sub;b.className='slab'+(main.length>6?' long':'')+(cls?' '+cls:'');b.style.setProperty('--p',p||0);b.lastChild.textContent=main;if(off)b.setAttribute('disabled','');g.hidden=!side;g.textContent=side||'';return new Raw(d.innerHTML)};
+ const bar=(title,sub,main,cls,p,side,off)=>{const d=el('div','',new Raw(SHELL.bar)),b=d.querySelector('#slab'),g=d.querySelector('#go');d.querySelector('#bt').textContent=title;d.querySelector('#bs').textContent=sub;b.className='slab'+(main.length>6?' long':'')+(cls?' '+cls:'')+(p===null?' free':'');b.style.setProperty('--p',p||0);b.lastChild.textContent=main;if(off)b.setAttribute('disabled','');g.hidden=!side;g.textContent=side||'';return new Raw(d.innerHTML)};
  part(s,'Ready','','full',[one(bar('Kerosene is up to date','VODKA, menu key F4','Play'),'','One thing to do'),one(bar('Kerosene 0.15.0 is ready for LARP','It has 0.14.5. Your settings and mods stay','Update Kerosene','',0,'Play'),'','Two')]);
- part(s,'Working','','full',[0,.45,1].map(p=>one(bar('Writing files','LARP','' +Math.round(p*100)+'%','busy',p,'Cancel'),'',Math.round(p*100)+'%')).concat(one(bar('Starting VODKA','This can take a moment','Starting','busy',0,'Stop waiting'),'','No percentage')));
+ part(s,'Working','','full',[0,.45,1].map(p=>one(bar('Writing files','LARP','' +Math.round(p*100)+'%','busy',p,'Cancel'),'',Math.round(p*100)+'%')).concat(one(bar('Building the archives','VODKA','Working','busy',null,'Cancel'),'','No number, so a piece moves along'),one(bar('Starting VODKA','This can take a moment','Starting','busy',0,'Stop waiting'),'','No percentage')));
  part(s,'Playing, and off','','full',[one(bar('Playing VODKA','Press F4 in story mode for Kerosene','1:02:03','live'),'','Playing'),one(bar('LARP','One box to tick first','Update','',0,'Cancel',true),'','Off')]);
 
  s=section('messages','Messages and lists');

@@ -126,6 +126,7 @@ namespace KeroseneSetup
         {
             public string name { get; set; }
             public string digest { get; set; }
+            public long size { get; set; }
         }
         string Url(string name)
         {

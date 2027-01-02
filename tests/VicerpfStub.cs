@@ -246,7 +246,8 @@ static class VicerpfStub
                 return Fail("failed", "writing common.rpf (the disk is full: a rebuilt archive needs as much free space as the original, 28.5 GB for audio.rpf)");
             Wait(40, 2);
         }
-        foreach (int percent in new[] { 40, 91 })
+        // Like the real one, it only counts while it writes an archive for longer. So most changes have no number at all.
+        foreach (int percent in title == "Counts" ? new[] { 40, 91 } : new int[0])
             Console.WriteLine(json.Serialize(new { part = 1, parts = 1, percent, progress = "common.rpf" }));
         int was = find(title);
         if (was < 0)
