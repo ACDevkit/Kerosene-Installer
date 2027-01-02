@@ -105,7 +105,7 @@ namespace KeroseneSetup
             }
             if (ask == "leavereview")
             {
-                LeaveReview();
+                LeaveReview(Turn(m));
                 return null;
             }
             if (ask == "review" && "game".Equals(m.ContainsKey("mode") ? m["mode"] : null))

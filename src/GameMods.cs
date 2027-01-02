@@ -185,26 +185,44 @@ namespace KeroseneSetup
 
         // The page waits for one review of a game mod at most. vicerpf can read a big mod for a while, and nothing else is
         // answered meanwhile. So it stops when the page doesn't need it any more.
+        // The page counts its reviews and says which one it left, as its requests can get here in another order.
+        readonly object turns = new object();
         CancellationTokenSource reading;
-        internal void LeaveReview(CancellationTokenSource next = null)
+        int turn, left;
+
+        // Without a number it's whichever there is, and the page counts from the start again.
+        internal void LeaveReview(int last = 0)
         {
-            try
+            lock (turns)
             {
-                var before = Interlocked.Exchange(ref reading, next);
-                if (before != null)
-                    before.Cancel();
+                if (reading != null && (last == 0 || turn <= last))
+                    reading.Cancel();
+                left = last == 0 ? 0 : Math.Max(left, last);
+                if (last == 0)
+                    turn = 0;
             }
-            catch (ObjectDisposedException)
-            {
-                // It finished just now.
-            }
+        }
+
+        static int Turn(Dictionary<string, object> m)
+        {
+            object n;
+            return m.TryGetValue("turn", out n) && n is int ? (int)n : 0;
         }
 
         object LookOver(Dictionary<string, object> m)
         {
             using (var mine = new CancellationTokenSource())
             {
-                LeaveReview(mine);
+                int now = Turn(m);
+                lock (turns)
+                {
+                    if (now > 0 && (now <= left || now < turn))
+                        throw new OperationCanceledException();  // left before it got here, or a newer one is here
+                    if (reading != null)
+                        reading.Cancel();
+                    reading = mine;
+                    turn = now;
+                }
                 try
                 {
                     lock (gate)
@@ -216,7 +234,9 @@ namespace KeroseneSetup
                 }
                 finally
                 {
-                    Interlocked.CompareExchange(ref reading, null, mine);
+                    lock (turns)
+                        if (reading == mine)
+                            reading = null;
                 }
             }
         }
@@ -239,7 +259,7 @@ namespace KeroseneSetup
             SetupLog.Write("review.start mode=game-" + what);
 
             // Taking something away has to work without GitHub, and with the vicerpf that put it there.
-            string news = what == "add" || what == "on" || what == "rebuild" ? Rpf.Fetch(Fetched) : null;
+            string news = what == "add" || what == "on" || what == "rebuild" ? Rpf.Fetch(Fetched, cancel) : null;
             var list = Rpf.Ready(t, game, cancel);
             var now = new GameTask { What = what, Name = name, Game = game, Mods = Now(t, list) };
             List<GameWrite> writes = null;

@@ -198,7 +198,7 @@ One page called "Saves", with two tabs. **Game progress** is the player's own sa
 
 - **On the Mods page, not one of its own.** Files are dropped there already, and it's where players look for a mod. The section only shows on builds that can load them.
 - **vicerpf is its own program, and the page says so.** It never comes with the app, and the first download is only made when asked. Later the newest one is fetched when a mod is added, switched on or rebuilt, and the review says so.
-- **A review for each one.** They don't go on the list with addons and themes, because undoing works differently: vicerpf puts its own part back, and there's no backup of archives that can be 28 GB. The review says that instead of promising a backup.
+- **A review for each one.** They don't go on the list with addons and themes, because undoing works differently: vicerpf puts its own part back, and there's no backup of archives that can be 28 GB. The review says that instead of promising a backup. If you choose another emulator while the app is still reading the file, it asks before it opens the review there.
 - **Buttons, not switches, for on and off.** Every change builds archives again, so it gets a review and progress like any other task.
 - **Problems are said where the mods are listed:** two that change the same file, a game that was updated, a mod loader that's gone, and a change that isn't finished.
 

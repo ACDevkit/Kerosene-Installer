@@ -19,25 +19,29 @@ namespace KeroseneSetup
         const string Tool = "0x000NULL/vicerpf", Loader = "0x000NULL/vicerpf-modloader";
         public readonly string Tag, LoaderTag;
         readonly Release.Meta tool, loader;
+        readonly CancellationToken cancel;
         Action<int> heard = percent => {};
         long got, all;
         int last = -1;
 
-        VicerpfRelease(Release.Meta forTool, Release.Meta forLoader)
+        VicerpfRelease(Release.Meta forTool, Release.Meta forLoader, CancellationToken token)
         {
+            cancel = token;
             tool = forTool;
             loader = forLoader;
             Tag = tool.tag_name.Substring(1);
             LoaderTag = loader.tag_name.Substring(1);
         }
 
-        public static VicerpfRelease Latest()
+        // cancel: stops before the next request, or in the middle of a download.
+        public static VicerpfRelease Latest(CancellationToken cancel)
         {
-            return new VicerpfRelease(Meta(Tool), Meta(Loader));
+            return new VicerpfRelease(Meta(Tool, cancel), Meta(Loader, cancel), cancel);
         }
 
-        static Release.Meta Meta(string repo)
+        static Release.Meta Meta(string repo, CancellationToken cancel)
         {
+            cancel.ThrowIfCancellationRequested();
             var found = new JavaScriptSerializer().Deserialize<Release.Meta>(Files.Utf8.GetString(
                 Release.Fetch("https://api.github.com/repos/" + repo + "/releases/latest", 1024 * 1024)));
             Files.Require(found != null && found.assets != null && Regex.IsMatch(found.tag_name ?? "", @"^v\d{1,5}\.\d{1,5}\.\d{1,5}$"),
@@ -46,7 +50,7 @@ namespace KeroseneSetup
         }
 
         // Who hears how much is here, in percent of what will be downloaded: the mod loader, and the program when that's newer.
-        // GitHub says how big they are. 100 comes when the last byte is here, or when it goes wrong.
+        // GitHub says how big they are. 100 comes when the last byte is here, or when it goes wrong, but not when it was stopped.
         public void Follow(Action<int> who, bool program)
         {
             heard = who;
@@ -55,7 +59,7 @@ namespace KeroseneSetup
 
         public void Over()
         {
-            if (last >= 0 && last < 100)
+            if (last >= 0 && last < 100 && !cancel.IsCancellationRequested)
                 heard(last = 100);
         }
 
@@ -95,8 +99,9 @@ namespace KeroseneSetup
             return Download(Loader, loader, Vicerpf.LoaderFile, Vicerpf.LoaderFile + ".sha256");
         }
 
-        static string Sum(string repo, Release.Meta meta, string name, string sums)
+        string Sum(string repo, Release.Meta meta, string name, string sums)
         {
+            cancel.ThrowIfCancellationRequested();
             var asset = meta.assets.SingleOrDefault(a => a.name == name);
             var line = Regex.Match(Files.Utf8.GetString(Release.Fetch(Url(repo, meta, sums), 32768)),
                                    @"(?im)^([0-9a-f]{64})[ \t]+\*?" + Regex.Escape(name) + @"\r?$");
@@ -109,8 +114,10 @@ namespace KeroseneSetup
         {
             string sum = Sum(repo, meta, name, sums);
             byte[] bytes;
+            cancel.ThrowIfCancellationRequested();
             Release.Heard = (now, size) =>
             {
+                cancel.ThrowIfCancellationRequested();
                 int percent = all > 0 ? (int)Math.Min(99, (got + now) * 100 / all) : -1;
                 if (percent > last)
                     heard(last = percent);
@@ -282,13 +289,13 @@ namespace KeroseneSetup
 
         // Puts the latest vicerpf and mod loader in the app's own folder. When that doesn't work, the copy that's here does,
         // as it was checked when it came. Answers with what the player should know of it, or null. heard: percent downloaded.
-        public string Fetch(Action<int> heard)
+        public string Fetch(Action<int> heard, CancellationToken cancel = default(CancellationToken))
         {
             string had = Version;
             VicerpfRelease latest = null;
             try
             {
-                latest = VicerpfRelease.Latest();
+                latest = VicerpfRelease.Latest(cancel);
                 string hash = latest.LoaderHash;
                 if (had == null || new Version(latest.Tag) > new Version(had))
                 {
@@ -310,6 +317,10 @@ namespace KeroseneSetup
                 Batch.Replace(Kept, latest.LoaderBytes(), there);
                 SetupLog.Write("vicerpf.fetched loader=" + latest.LoaderTag);
                 return "The mod loader was updated to " + latest.LoaderTag + " first.";
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
             }
             catch (Exception e)
             {

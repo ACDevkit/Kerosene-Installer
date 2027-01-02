@@ -62,6 +62,7 @@ window.sampleAnswer=(()=>{
   case 'own':case 'ownfiles':case 'nearby':{for(const k of [...mine.keys()])if(!a.keep.includes(k))mine.delete(k);const added=[],refused=[];let game=null;
    for(const f of a.files||(what==='nearby'?[{name:'Pack addon.asi'},{name:'Pack theme.ini'}]:[{name:'Drift Counter.zip'}]))if(/^game/i.test(f.name))game={id:'game:1',name:'Harbour Lights',version:'1.0',from:f.name};else if(/\.(zip|asi|ini)$/i.test(f.name)||!f.name.includes('.')){const theme=/\.ini$|theme/i.test(f.name),name=f.name.replace(/\.\w+$/,''),x={id:'own:'+name,own:true,type:theme?'theme':'addon',name,version:theme?'':'1.2.0',from:f.name,sha:theme?null:'9f2c41d07be85a63c1d4e0f7a92b6c385d10ef47ab93c62558e07d1f4b3a9c86',files:/\.(asi|ini)$/i.test(f.name)?1:4};mine.set(x.id,x);added.push(x)}else refused.push({name:f.name,why:'No addon or theme in '+f.name+'. An addon has an .asi file and a theme has an .ini file.'});return {added,refused,game}}
   case 'review':{if(q.includes('gameopen'))throw new Error('Close VODKA and try again. The app won’t stop it for you.');
+   if(a.mode==='game')window.lastturn=a.turn;
    while(a.mode==='game'&&q.includes('bigmod')&&!window.goon)await wait(20);
    if(a.mode==='game'&&q.includes('newrpf'))await download();
    if(a.mode==='game'){const m=(packs[l[a.targets[0]].name]||[]).find(x=>x.name===a.name),add=a.task==='add',at=l[a.targets[0]].mods+'\\',listed=add&&q.includes('listed');ready=a;window.reviewed=a;
@@ -72,7 +73,7 @@ window.sampleAnswer=(()=>{
   case 'startmenu':if(q.includes('nostartmenu'))throw new Error('Access to the path is denied.');return start={state:'here',version:'2.0.0',running:false};
   case 'appupdate':{halt=false;for(let p=0;p<=100;p+=10){while(p===50&&q.includes('hold')&&!window.goon&&!halt)await wait(20);if(halt)return {done:false};heard({fetched:p});while(p===100&&q.includes('hold')&&!window.swap)await wait(20);await wait(30)}if(q.includes('badapp'))throw new Error('The download doesn’t match its checksum.');return {done:true}}
   case 'cancel':halt=true;stop=true;return null;
-  case 'leavereview':window.unlooked=(window.unlooked||0)+1;return null;
+  case 'leavereview':window.unlooked=(window.unlooked||0)+1;window.leftturn=a.turn;return null;
   case 'commit':{if(!ready||a.plan!==plans)throw new Error('Look over the changes again first.');const r=ready;ready=null;stop=false;
    if(r.mode==='game'){const e=l[r.targets[0]],say=x=>({done:false,cancelled:stop,error:stop?'The operation was canceled.':'There is not enough space on the disk.',stuck:q.includes('stuck')?[e.mods+'\\rpf']:[],backup:false,said:[],emulators:l.map((e,id)=>({...e,id})),...x});
     // vicerpf has no number for a small mod, only for a big archive.

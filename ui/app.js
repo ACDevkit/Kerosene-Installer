@@ -47,8 +47,10 @@ function bar(){
  b.className='slab'+(main[0].length>6?' long':'')+(cls?' '+cls:'')+(p===null?' free':'');b.style.setProperty('--p',p||0);b.lastChild.textContent=main[0];b.dataset.do=main[1];b.dataset.a=main[2]===undefined?'':main[2];b.disabled=!!main[3];
  b.setAttribute('aria-label',main[0]==='Play'?'Play '+(e||{}).name:main[0]);o.hidden=!side;if(side){o.textContent=side[0];o.dataset.do=side[1];o.dataset.a=side[2]===undefined?'':side[2];o.setAttribute('aria-label',side[0]==='Play'?'Play '+e.name:side[0])}hints()}
 
-// vicerpf can read a big mod for a while. When the page is left before its review is there, that stops.
-const unlook=()=>{const t=S.task;if(t&&t.mod&&t.stage==='review'&&t.plan==='busy'){ask('leavereview');S.task=null}};
+// vicerpf can read a big mod for a while. When the page is left before its review is there, that stops. Each review has a
+// number, as the next one can get to C# before this does.
+let turns=0;
+const unlook=()=>{const t=S.task;if(t&&t.mod&&t.stage==='review'&&t.plan==='busy'){ask('leavereview',{turn:t.turn});S.task=null}};
 function go(to,keepTrail){const [p,...a]=String(to).split(':');if(S.task&&S.task.stage==='run')return;
  if(!keepTrail)trail.push([route,view.scrollTop,mark(document.activeElement)]);if(NAV.some(n=>n[0]===p)&&!a.length)trail=[]; // opened from another page with "set:1", there's a way back
  if(p!=='task'){unlook();if(p!=='mods'&&p!=='item')S.task=null}route={p,a:a.join(':')};draw(true);load();const f=view.querySelector('h1[tabindex]');if(f)f.focus({preventScroll:true})}
@@ -117,7 +119,7 @@ const bag=own=>[...S.cart.values()].filter(x=>!!x.own===!!own&&!x.along).map(x=>
 // What a picked addon needs comes along by itself: the review says which, and it goes again when nothing needs it.
 const alone=()=>S.cart.forEach((x,id)=>{if(x.along)S.cart.delete(id)});
 function plan(){const t=S.task;if(!t.ids.length||t.mode==='addons'&&!S.cart.size){t.plan=null;draw();return}t.plan='busy';t.got=undefined;const n=t.asked=(t.asked||0)+1;draw();
- ask('review',t.mod?{mode:'game',task:t.mode.slice(4),targets:t.ids.map(i=>S.emus[i].id),name:t.mod.name,own:t.mod.id}:{mode:t.mode==='drop'?'addons':t.mode,targets:t.ids.map(i=>S.emus[i].id),...(t.mode==='install'||t.mode==='addons'?{items:bag(),own:bag(1),wear:t.wear}:{items:[]}),...(t.mode==='install'?{menu:t.set}:{}),remove:t.drop||[],...(t.mode==='drop'?{drop:t.mine||[],data:!!t.data}:{}),...(t.from?{backup:t.from.id}:{})}).then(x=>x,x=>x).then(x=>{if(S.task===t&&t.asked===n&&t.stage==='review'){t.plan=x;if(x.changes){t.saved=x.saved;if(t.mode==='install'||t.mode==='addons'){Object.assign(t,{dress:x.looks||[],wear:x.wear||'',menu:x.menu});alone();(x.along||[]).forEach(a=>{const it=Array.isArray(S.catalog)&&S.catalog.find(i=>i.id===a.id);if(it)S.cart.set(it.id,{...it,along:a.need})})}}
+ ask('review',t.mod?{mode:'game',turn:t.turn=++turns,task:t.mode.slice(4),targets:t.ids.map(i=>S.emus[i].id),name:t.mod.name,own:t.mod.id}:{mode:t.mode==='drop'?'addons':t.mode,targets:t.ids.map(i=>S.emus[i].id),...(t.mode==='install'||t.mode==='addons'?{items:bag(),own:bag(1),wear:t.wear}:{items:[]}),...(t.mode==='install'?{menu:t.set}:{}),remove:t.drop||[],...(t.mode==='drop'?{drop:t.mine||[],data:!!t.data}:{}),...(t.from?{backup:t.from.id}:{})}).then(x=>x,x=>x).then(x=>{if(S.task===t&&t.asked===n&&t.stage==='review'){t.plan=x;if(x.changes){t.saved=x.saved;if(t.mode==='install'||t.mode==='addons'){Object.assign(t,{dress:x.looks||[],wear:x.wear||'',menu:x.menu});alone();(x.along||[]).forEach(a=>{const it=Array.isArray(S.catalog)&&S.catalog.find(i=>i.id===a.id);if(it)S.cart.set(it.id,{...it,along:a.need})})}}
   if(t.auto&&route.p==='task'){t.auto=false;if(!x.changes){back();toast('Kerosene wasn’t updated. '+x.message.split('\n')[0]);return}if(x.changes.length&&!approvals(t).length){run();return}}if(route.p==='task')draw()}})}
 // The list as it is now. The chosen emulator and the task's stay the same ones, wherever they are in it.
 function take(l,was){if(!l)return;const t=S.task,before=cur(),page=route.p==='emu'?S.emus[route.a]:null;
@@ -248,9 +250,10 @@ function fetched(n){const r=S.renewing,t=S.task;if(!r){if(S.getting)S.getting.at
 // Files the engine wrote for ViceHook alone.
 function hookin(e,to){toast('Putting in ViceHook '+to);ask('hookupdate',{target:e.id}).then(x=>{take(x.emulators);draw();x.done?box('ViceHook '+to+' is in',e.name+' uses it the next time you start the game.',[['Close']]):failed(new Error(x.error+(x.stuck.length?'\n\nThese couldn’t be put back: '+x.stuck.join(', '):'\n\nEvery file is as it was.')))}).catch(failed)}
 // The player's own files, dropped or chosen. C# reads and checks each before it goes on the list.
-function bring(what,files){if(S.reading)return;S.reading=true;draw();ask(what,{keep:bag(1)},files).then(x=>{S.reading=false;if(!x){draw();return}
+function bring(what,files){if(S.reading)return;const e=cur();S.reading=true;draw();ask(what,{keep:bag(1)},files).then(x=>{S.reading=false;if(!x){draw();return}
   x.added.forEach(i=>S.cart.set(i.id,i));const t=S.task,here=route.p==='task'&&t&&t.stage==='review'&&(t.mode==='install'||t.mode==='addons');
-  const then=()=>x.game&&gameadd(x.game);
+  // Another emulator can have been chosen meanwhile.
+  const then=()=>{const g=x.game,c=cur();if(!g||!c)return;if(e&&e.uid===c.uid)gameadd(g);else box('Add it to '+c.name+'?','You chose '+c.name+' while the app was reading '+g.name+'.',[['Not now'],['Add it',()=>gameadd(g),1]])};
   if(x.added.length&&here)plan();else if(here||x.game&&!x.added.length||S.task&&S.task.stage==='run')draw();else{S.tab=2;route.p==='mods'?draw():go('mods')}
   if(x.refused.length){box(x.added.length||x.game?'Some can’t be added':x.refused.length>1?'These can’t be added':'This can’t be added',h`${x.refused.map(r=>h`<p style="white-space:pre-line"><b>${r.name}</b><br>${r.why}</p>`)}`,[['Close']]);dlg.addEventListener('close',then,{once:true})}
   else if(x.game)then();else toast(x.added.length===1?x.added[0].name+' is on your list':plural(x.added.length,'file')+' are on your list')},x=>{S.reading=false;draw();failed(x)})}

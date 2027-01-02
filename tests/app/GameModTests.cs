@@ -20,11 +20,13 @@ namespace KeroseneSetup
         static readonly Dictionary<string, byte[]> rpf = new Dictionary<string, byte[]>();
         static readonly List<string> tried = new List<string>();
         static volatile bool away;  // GitHub can't be reached
+        static volatile Action<string> asking = address => {};
         static readonly object oneFetch = new object();
 
         static byte[] FetchVicerpf(string address)
         {
             lock (tried) tried.Add(address);
+            asking(address);
             if (away)
                 throw new WebException("The remote name could not be resolved");
             var parts = address.Split('/');
@@ -262,24 +264,41 @@ namespace KeroseneSetup
                 // vicerpf can read a big mod for a while. It stops when the page is left or asks for another review.
                 string big = bring(ModZip(pc, "Big"));
                 before = state();
-                Func<Task<string>> reading = () =>
+                Func<int, string> turn = n => ",\"turn\":" + n;
+                Func<int, Task<string>> reading = n =>
                 {
                     int was = calls().Length;
-                    var one = Task.Run(() => pc.Refused("review", ask("add", big)));
+                    var one = Task.Run(() => pc.Refused("review", ask("add", big + turn(n))));
                     for (int i = 0; i < 1500 && !calls().Substring(was).Contains("Big 1.0.zip"); i++)
                         Thread.Sleep(20);
                     Is(!one.IsCompleted && calls().Substring(was).Contains("mod|check|"), "a big mod is being read");
                     return one;
                 };
-                var left = reading();
+                var left = reading(0);
                 pc.Ask("leavereview");
                 Is(left.Wait(20000) && left.Result != null && list().Contains("First mod 1.0") && state() == before, "a review nobody waits for stops, and the page gets its next answer");
-                left = reading();
+                left = reading(0);
                 look = pc.Ask("review", ask("off", named("First mod")));
                 Is(left.Wait(20000) && left.Result != null && (string)look["name"] == "First mod", "another review takes its place");
                 pc.Ask("leavereview");
                 works(look);
                 works(pc.Ask("review", ask("on", named("First mod"))));
+
+                // The page's requests can get here in another order, so it says which review it left.
+                left = reading(3);
+                pc.Ask("leavereview", "{\"turn\":1}");
+                Is(!left.Wait(500), "leaving the review before doesn't stop this one");
+                Is(pc.Refused("review", ask("off", named("First mod") + turn(2))) != null && !left.Wait(500), "nor does an older review that gets here last");
+                pc.Ask("leavereview", "{\"turn\":3}");
+                Is(left.Wait(20000) && left.Result != null, "leaving this one does");
+                pc.Ask("leavereview", "{\"turn\":4}");
+                int asked = calls().Length;
+                Is(pc.Refused("review", ask("add", big + turn(4))) != null && calls().Length == asked, "a review that was left before it got here isn't begun");
+                look = pc.Ask("review", ask("off", named("First mod") + turn(5)));
+                Is((string)look["name"] == "First mod", "and the next one is answered");
+                pc.Bridge.LeaveReview();
+                look = pc.Ask("review", ask("off", named("First mod") + turn(1)));
+                Is((string)look["name"] == "First mod", "a page that starts again counts from the start");
 
                 // Failures put everything back, also the mod loader.
                 File.WriteAllText(loader, "MZ an older one");
@@ -655,7 +674,31 @@ namespace KeroseneSetup
                 away = true;
                 Is((string)pc.Ask("gameget", on)["here"] == "0.19.0", "offline, the one that's here does");
                 away = false;
-                Directory.Move(Path.Combine(own, "0.19.0"), Path.Combine(own, "0.17.0"));
+
+                // A review that's left doesn't wait for the newest vicerpf: not for the rest of a download, nor for what's asked next.
+                Publish("0.20.0", "0.2.11");
+                string review = "{\"mode\":\"game\",\"targets\":[" + pc.Emulators[0]["id"] + "],\"task\":\"rebuild\",\"turn\":", through = "There are no game mods to rebuild.";
+                heard.Clear();
+                lock (tried) tried.Clear();
+                pc.Bridge.Fetched = p =>
+                {
+                    heard.Add(p);
+                    if (p >= 30)
+                        pc.Ask("leavereview", "{\"turn\":1}");
+                };
+                Is(pc.Refused("review", review + "1}") != through && heard.Last() < 50 && (string)pc.Ask("gamemods", on)["here"] == "0.19.0", "a download stops when its review is left: " + String.Join(",", heard));
+                lock (tried) Is(tried.Last().EndsWith(".zip"), "and nothing more is asked for: " + tried.Last());
+                heard.Clear();
+                lock (tried) tried.Clear();
+                asking = address => pc.Ask("leavereview", "{\"turn\":2}");
+                Is(pc.Refused("review", review + "2}") != through && heard.Count == 0, "it also stops between two requests");
+                lock (tried) Is(tried.Count == 1, "after the one it's at: " + tried.Count);
+                asking = address => {};
+                Is(pc.Refused("review", review + "3}") == through && heard.Last() == 100 && (string)pc.Ask("gamemods", on)["here"] == "0.20.0", "the next review gets it: " + String.Join(",", heard));
+                away = true;
+                Is((string)pc.Ask("gameget", on)["here"] == "0.20.0", "and offline that one does");
+                away = false;
+                Directory.Move(Path.Combine(own, "0.20.0"), Path.Combine(own, "0.17.0"));
                 Is(pc.Ask("gamemods", on)["here"] == null, "one that's too old counts as none");
 
                 // Where they work.

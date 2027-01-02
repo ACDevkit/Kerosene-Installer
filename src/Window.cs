@@ -335,7 +335,12 @@ namespace KeroseneSetup
             s.IsNonClientRegionSupportEnabled = true;  // the page's title bar drags the window
             web.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
             web.WebResourceRequested += Serve;
-            web.NavigationStarting += (o, e) => e.Cancel = e.Uri != Origin + "/";
+            web.NavigationStarting += (o, e) =>
+            {
+                e.Cancel = e.Uri != Origin + "/";
+                if (!e.Cancel)
+                    bridge.LeaveReview();  // also when the page starts again after a crash
+            };
             web.FrameNavigationStarting += (o, e) => e.Cancel = true;
             web.NewWindowRequested += (o, e) => e.Handled = true;
             web.DownloadStarting += (o, e) => e.Cancel = true;
