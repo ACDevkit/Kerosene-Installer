@@ -121,7 +121,8 @@ function take(l,was){if(!l)return;const t=S.task,before=cur(),page=route.p==='em
 // The engine does what the review showed, and nothing else. It answers once every file is written, or put back.
 function run(){const t=S.task;if(!t||t.stage!=='review'||!t.plan||!t.plan.changes)return;if(t.agree.licence)keep('licence',1);Object.assign(t,{stage:'run',p:0,at:t.mod?1:0,stop:false,file:''});flame.level=.45;draw(true);
  ask('commit',{plan:t.plan.plan}).then(x=>{take(x.emulators);ended(t,x);if(!x.emulators)scan()},x=>ended(t,{done:false,stuck:[],error:x.message}))}
-function ended(t,x){if(dlg.open)dlg.close();t.backup=x.backup;t.stuck=x.stuck;t.said=x.said;
+// What vicerpf said before this is old now, so the Mods page waits for its next answer.
+function ended(t,x){S.rpf=null;if(dlg.open)dlg.close();t.backup=x.backup;t.stuck=x.stuck;t.said=x.said;
  if(x.done){flame.level=.16;flame.hit(innerWidth*.7,innerHeight*.8,1.4);t.stage='done';if(t.mode==='install'||t.mode==='addons'){t.looks=[...S.cart.values()].every(x=>x.type==='theme');t.wears=(t.dress.find(l=>l.key===t.wear)||{}).name;S.cart.clear()}}
  else{flame.level=0;t.stage='failed';const some=x.stuck.length;t.title=some?'Some files need you':x.cancelled?'Cancelled':'Nothing was changed';
   t.lead=some&&t.mod?(x.stuck.some(f=>/\\rpf$/i.test(f))?'It stopped, and the app can’t tell whether everything was put back. Close the game and open Mods: vicerpf goes on with it there.':'It stopped, and the mods are as they were. Only the mod loader isn’t.')+(x.backup?' The mod loader from before is in the backup, as 00000.bak: copy it into the mods folder and name it vicerpf_mods.dll.':''):some?'It stopped, and '+plural(some,'file')+' couldn’t be put back. The originals are in the backup.':x.cancelled?'Every file was put back the way it was.':'It stopped, and every file is as it was.';t.error=x.cancelled&&!some?'You can start again whenever you like.':x.error}
